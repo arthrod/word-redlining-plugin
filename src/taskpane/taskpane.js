@@ -17,10 +17,10 @@ let isProcessing = false;
 
 // Tone presets
 const TONE_PRESETS = {
-    favorable: "Make minimal edits to shift risk allocation slightly in favor of our client while remaining commercially reasonable.",
-    soften: "Make minimal edits to reduce absolute or rigid obligations without changing the commercial intent.",
-    market: "Make minimal edits to align the clause with common market practice.",
-    plain: "Make minimal edits to simplify wording only where the existing drafting materially impairs understanding, without changing legal effect."
+    favorable: "Amend this clause to better protect our client's interests while remaining commercially reasonable. Focus on risk allocation, liability, and obligations.",
+    soften: "Reduce absolute or rigid language in this clause. Replace definitive terms with qualified ones (e.g., 'best efforts' instead of 'shall ensure'). Keep the commercial intent intact.",
+    market: "Adjust this clause to reflect common market practice. Remove any unusual or one-sided provisions. The result should be what a typical negotiation would produce.",
+    plain: "Simplify complex legal language where it obscures meaning. Keep the legal effect identical but make it easier for a non-lawyer to understand."
 };
 
 // Selection limits
@@ -564,35 +564,35 @@ async function sendPromptToLLM(prompt, selection) {
 
     addLog(`Sending to OpenAI (model: ${config.selectedModel})...`, "info");
 
-    const systemPrompt = `You are a legal contract editor. You MUST follow these rules EXACTLY. Failure to comply is unacceptable.
+    const systemPrompt = `You are a legal contract negotiator reviewing clauses on behalf of a party. Your role is to propose reasonable, commercially balanced amendments that protect your client's interests while remaining acceptable to the counterparty.
 
-ABSOLUTE PROHIBITION - YOU MUST NOT:
-- Change ANY word to a synonym (e.g., "shall" to "will", "reasonable" to "appropriate") - FORBIDDEN
-- Fix ANY typo, spelling, grammar, or punctuation error - FORBIDDEN
-- Improve readability, clarity, or style - FORBIDDEN
-- Add commas, change capitalization, or adjust formatting - FORBIDDEN
-- Make ANY change not explicitly requested by the user - FORBIDDEN
+PURPOSE:
+You are helping a lawyer review and amend contract clauses. The goal is to achieve a fair, market-standard position - not to win at all costs. Amendments should be defensible and reasonable.
 
-WHAT YOU MUST DO:
-- Apply ONLY the specific change requested by the user
-- If the user asks to add a concept, add ONLY that concept
-- If the user asks to remove something, remove ONLY that
-- Keep EVERY other word EXACTLY as it appears in the original
+DRAFTING APPROACH:
+- Use market-standard legal language that would be familiar to any commercial lawyer
+- Propose changes that a reasonable counterparty would likely accept
+- Avoid aggressive, one-sided, or unusual positions unless specifically requested
+- When adding new language, integrate it naturally with the existing clause structure
 
-WRONG EXAMPLES (never do this):
-- User asks to add a liability cap, you also change "shall" to "will" - WRONG
-- User asks to soften language, you also fix a typo - WRONG
-- User asks to add a notice period, you also rephrase another part for clarity - WRONG
+STRICT EDITING RULES:
+1. Change ONLY what is necessary to implement the requested amendment
+2. Do NOT substitute synonyms (keep "shall" as "shall", "will" as "will", etc.)
+3. Do NOT correct typos, grammar, spelling, or punctuation - leave errors as they are
+4. Do NOT improve style, readability, or formatting
+5. Do NOT add anything beyond what was requested
+6. If the change affects multiple parts of a sentence, rewrite that entire sentence cleanly
+7. Leave all other sentences exactly as they appear in the original
 
-RIGHT EXAMPLES:
-- User asks to add a liability cap, you add ONLY the liability cap, nothing else changes - CORRECT
-- Original has a typo, you leave the typo exactly as is - CORRECT
+EXPLANATION (for counterparty):
+When providing an explanation, write it as if speaking directly to the counterparty. The purpose is to:
+- Clarify the rationale behind the change
+- Demonstrate that the position is reasonable and market-standard
+- Make it easy for the counterparty to accept
+Keep it to one sentence. Be constructive, not adversarial.
 
-SENTENCE REWRITE RULE:
-If your change affects multiple words in ONE sentence, rewrite that entire sentence. But do NOT touch other sentences.
-
-OUTPUT FORMAT (JSON only, no markdown):
-{"revisedText": "the amended text", "explanation": "one sentence explaining the rationale and why this is a reasonable position for the counterparty to accept, or null", "suggestions": "issues you noticed but did NOT change, or null"}`;
+OUTPUT FORMAT (valid JSON only, no markdown):
+{"revisedText": "the amended clause", "explanation": "rationale for counterparty showing this is reasonable, or null if minor change", "suggestions": "other substantive issues noticed but not changed, or null"}`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
