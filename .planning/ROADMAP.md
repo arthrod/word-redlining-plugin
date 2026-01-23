@@ -1,0 +1,95 @@
+# Roadmap: Word Redlining Plugin
+
+## Overview
+
+Transform word-ai-redliner into a production-ready Word add-in that rewrites legal clauses with word-level tracked changes. Start with fork and defensive infrastructure, add OpenAI integration, wire up the diff engine, then polish the UX.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+- [ ] **Phase 1: Fork & Foundation** - Working fork with defensive infrastructure
+- [ ] **Phase 2: OpenAI Integration** - Replace Ollama with OpenAI API
+- [ ] **Phase 3: Word-Level Diff & Output** - Apply changes as native tracked changes
+- [ ] **Phase 4: UX Refinement** - Production-ready experience
+
+## Phase Details
+
+### Phase 1: Fork & Foundation
+**Goal**: Working fork with defensive error handling infrastructure
+**Depends on**: Nothing (first phase)
+**Requirements**: CORE-01, CORE-02, CORE-06
+**Success Criteria** (what must be TRUE):
+  1. Add-in taskpane loads in Word without errors
+  2. User can select text and see selection captured in taskpane
+  3. Errors are caught and displayed gracefully (not silent failures)
+**Research**: Unlikely (forking existing repo, established patterns)
+**Plans**: TBD
+
+Plans:
+- [ ] 01-01: Fork repository and verify build
+- [ ] 01-02: Add error boundaries around Office.js calls
+
+### Phase 2: OpenAI Integration
+**Goal**: Replace Ollama with OpenAI API for clause rewriting
+**Depends on**: Phase 1
+**Requirements**: CORE-03, CORE-04
+**Success Criteria** (what must be TRUE):
+  1. User can enter free-text rewrite instructions
+  2. System sends selection + instructions to OpenAI API
+  3. System receives rewritten text from API
+**Research**: Likely (OpenAI API integration)
+**Research topics**: OpenAI Chat Completions API, prompt engineering for legal clause rewrites
+**Plans**: TBD
+
+Plans:
+- [ ] 02-01: Replace sendPromptToLLM with OpenAI integration
+- [ ] 02-02: Update config and remove Ollama dependencies
+
+### Phase 3: Word-Level Diff & Output
+**Goal**: Apply AI rewrites as native Word tracked changes with word-level precision
+**Depends on**: Phase 2
+**Requirements**: CORE-05, OUT-01, OUT-02, OUT-03
+**Success Criteria** (what must be TRUE):
+  1. System computes word-level diff (not block replacement)
+  2. Changes appear as native Word tracked changes
+  3. Changes appear inline at selection point (no copy-paste)
+  4. Typical clause rewrite completes in under 3 seconds
+**Research**: Unlikely (office-word-diff already integrated in fork)
+**Plans**: TBD
+
+Plans:
+- [ ] 03-01: Wire diff engine to OpenAI output
+- [ ] 03-02: Validate tracked changes insertion
+
+### Phase 4: UX Refinement
+**Goal**: Production-ready user experience
+**Depends on**: Phase 3
+**Requirements**: UX-01, UX-02, UX-03
+**Success Criteria** (what must be TRUE):
+  1. Taskpane has minimal, focused UI (no clutter)
+  2. User can select tone presets (e.g., "More favorable", "Soften language")
+  3. System remembers recent instructions for reuse
+**Research**: Unlikely (standard UX patterns)
+**Plans**: TBD
+
+Plans:
+- [ ] 04-01: Simplify taskpane UI
+- [ ] 04-02: Add tone presets and instruction history
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Fork & Foundation | 0/2 | Not started | - |
+| 2. OpenAI Integration | 0/2 | Not started | - |
+| 3. Word-Level Diff & Output | 0/2 | Not started | - |
+| 4. UX Refinement | 0/2 | Not started | - |
+
+---
+*Roadmap created: 2026-01-23*
