@@ -9,19 +9,18 @@ let config = {
     apiKey: '',
     selectedModel: process.env.DEFAULT_MODEL || 'gpt-4o-mini',
     trackChangesEnabled: true,
-    lineDiffEnabled: false,
-    explainChanges: true  // Default ON - add comment explaining changes
+    lineDiffEnabled: false
 };
 
 let prompts = [];
 let isProcessing = false;
 
-// Tone presets for quick rewrites
+// Tone presets for quick rewrites - emphasize MINIMAL changes
 const TONE_PRESETS = {
-    favorable: "Rewrite this clause to be more favorable to our client while remaining legally sound and professionally worded.",
-    soften: "Soften the language in this clause. Reduce absolute terms, add reasonable qualifications, and make the tone less aggressive.",
-    market: "Revise this clause to align with market standard terms. Keep it balanced and use commonly accepted language.",
-    plain: "Rewrite this legal text in plain, simple English while maintaining legal accuracy. Remove jargon and make it accessible."
+    favorable: "Make minimal edits to shift this clause slightly more in favor of our client. Change only the specific words or phrases necessary — preserve the rest exactly as written.",
+    soften: "Make minimal edits to soften absolute or harsh language. Change only specific words that are too strong — preserve the rest exactly as written.",
+    market: "Make minimal edits to align with market standard terms. Only change specific words or phrases that deviate from common practice — preserve the rest exactly as written.",
+    plain: "Make minimal edits to simplify legal jargon. Only replace specific complex terms with plain English equivalents — preserve the rest exactly as written."
 };
 
 // Selection limits
@@ -102,6 +101,14 @@ function initialize() {
         btn.onclick = () => handlePresetClick(btn.dataset.preset);
     });
 
+    // Submit on Enter (Shift+Enter for newline)
+    document.getElementById("promptTextarea").onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleReviewSelection();
+        }
+    };
+
     // Initial UI state
     updateUIFromConfig();
 
@@ -131,15 +138,13 @@ function saveSettings() {
     const apiKey = document.getElementById("apiKey").value.trim();
     const trackChanges = document.getElementById("trackChangesCheckbox").checked;
     const lineDiff = document.getElementById("lineDiffCheckbox").checked;
-    const explainChanges = document.getElementById("explainChangesCheckbox").checked;
     const selectedModel = document.getElementById("modelSelect").value;
 
     config = {
         apiKey: apiKey,
         selectedModel: selectedModel || config.selectedModel,
         trackChangesEnabled: trackChanges,
-        lineDiffEnabled: lineDiff,
-        explainChanges: explainChanges
+        lineDiffEnabled: lineDiff
     };
 
     try {
@@ -157,7 +162,6 @@ function updateUIFromConfig() {
     document.getElementById("apiKey").value = config.apiKey;
     document.getElementById("trackChangesCheckbox").checked = config.trackChangesEnabled;
     document.getElementById("lineDiffCheckbox").checked = config.lineDiffEnabled;
-    document.getElementById("explainChangesCheckbox").checked = config.explainChanges;
 }
 
 function toggleSettings() {
@@ -438,12 +442,12 @@ async function sendPromptToLLM(prompt, selection) {
 
     addLog(`Sending to OpenAI (model: ${config.selectedModel})...`, "info");
 
-    // System prompt depends on whether we want explanations
-    const systemPrompt = config.explainChanges
-        ? `You are a legal contract editor. Respond with valid JSON only, no markdown code blocks:
-{"revisedText": "the revised clause text here", "explanation": "One sentence explaining what changed, in plain constructive language."}
-Keep the explanation concise and simple. Do not include any text outside the JSON object.`
-        : 'You are a legal contract editor. Return ONLY the revised text with no explanations, commentary, preamble, or introductory phrases.';
+    const systemPrompt = `You are a legal contract editor. STRICT RULE: Apply ONLY the exact change requested — absolutely nothing else. Do NOT fix typos, grammar, spelling, punctuation, or style. Leave all other text exactly as-is, even if it contains errors. IMPORTANT: If multiple changes fall within the same sentence, rewrite that entire sentence as one clean edit rather than fragmented word-by-word changes.
+
+Style rules: Match the tone, formatting, wording, style, and sentence length of the original document. Never use emojis or em dashes. When drafting contractual language, use market standard wording unless instructed otherwise.
+
+Respond with valid JSON only (no markdown code blocks):
+{"revisedText": "the revised text with ONLY the requested change applied", "explanation": "Simple, constructive explanation for the counterparty of why this change was made", "suggestions": "Brief note of any other issues you noticed (typos, grammar, style) that you did NOT change, or null if none"}`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -469,22 +473,19 @@ Keep the explanation concise and simple. Do not include any text outside the JSO
     const data = await response.json();
     const content = data.choices[0].message.content.trim();
 
-    // Parse response based on mode
-    if (config.explainChanges) {
-        try {
-            const parsed = JSON.parse(content);
-            return {
-                revisedText: parsed.revisedText,
-                explanation: parsed.explanation
-            };
-        } catch (e) {
-            // Fallback if JSON parsing fails
-            addLog("Warning: Could not parse explanation, continuing without comment", "warning");
-            return { revisedText: content, explanation: null };
-        }
+    // Parse JSON response
+    try {
+        const parsed = JSON.parse(content);
+        return {
+            revisedText: parsed.revisedText,
+            explanation: parsed.explanation,
+            suggestions: parsed.suggestions
+        };
+    } catch (e) {
+        // Fallback if JSON parsing fails
+        addLog("Warning: Could not parse response, using as plain text", "warning");
+        return { revisedText: content, explanation: null, suggestions: null };
     }
-
-    return { revisedText: content, explanation: null };
 }
 
 async function handleReviewSelection() {
@@ -493,10 +494,11 @@ async function handleReviewSelection() {
         return;
     }
 
-    const promptText = document.getElementById("promptTextarea").value.trim();
+    // Use market-standard as default if no prompt specified
+    let promptText = document.getElementById("promptTextarea").value.trim();
     if (!promptText) {
-        showError("Please enter a prompt");
-        return;
+        promptText = TONE_PRESETS.market;
+        addLog("Using market-standard rewrite (no prompt specified)", "info");
     }
 
     if (!config.apiKey) {
@@ -537,22 +539,20 @@ async function handleReviewSelection() {
         const llmResponse = await sendPromptToLLM(promptText, selectionText);
         const revisedText = llmResponse.revisedText;
         const explanation = llmResponse.explanation;
+        const suggestions = llmResponse.suggestions;
 
         addLog("✅ LLM Response received", "success");
-        addLog(`Response: ${revisedText.substring(0, 100)}${revisedText.length > 100 ? '...' : ''}`, "info");
 
-        // 3. Apply Diff Logic
+        // 3. Apply Diff Logic with Track Changes ON
         addLog("Applying changes...", "info");
 
         await Word.run(async (context) => {
             // Re-get the selection to ensure we have a valid range
             const selection = context.document.getSelection();
 
-            // Ensure Track Changes state matches config
+            // Enable Track Changes before applying changes
             if (Word.ChangeTrackingMode) {
-                context.document.changeTrackingMode = config.trackChangesEnabled
-                    ? Word.ChangeTrackingMode.trackAll
-                    : Word.ChangeTrackingMode.off;
+                context.document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
             }
 
             if (config.lineDiffEnabled) {
@@ -560,23 +560,39 @@ async function handleReviewSelection() {
             } else {
                 await applyTokenMapStrategy(context, selection, selectionText, revisedText, addLog);
             }
+
+            // Ensure Track Changes stays ON after applying changes
+            if (Word.ChangeTrackingMode) {
+                context.document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
+                await context.sync();
+            }
         });
 
-        addLog("✅ Changes applied successfully", "success");
-
-        // 4. Add explanation comment if enabled
-        if (explanation) {
+        // Add explanatory comment if checkbox is checked
+        const addComment = document.getElementById("addCommentCheckbox").checked;
+        if (addComment && explanation) {
             try {
                 await Word.run(async (context) => {
                     const selection = context.document.getSelection();
                     selection.insertComment(explanation);
                     await context.sync();
                 });
-                addLog("💬 Explanation comment added", "info");
+                addLog("💬 Comment added", "info");
             } catch (commentError) {
-                addLog("Note: Could not add comment (may not be supported)", "warning");
+                addLog("Note: Could not add comment", "warning");
             }
         }
+
+        // Display suggestions if any
+        if (suggestions) {
+            addLog(`💡 Suggestions: ${suggestions}`, "info");
+        }
+
+        addLog("✅ Changes applied successfully", "success");
+
+        // Clear the prompt field after successful application
+        document.getElementById("promptTextarea").value = '';
+        document.getElementById("promptSelect").value = '';
 
     } catch (error) {
         showError(error.message);

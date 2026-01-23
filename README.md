@@ -28,8 +28,8 @@ This add-in applies AI rewrites as **native Word tracked changes** at the word l
 | Feature | Description |
 |---------|-------------|
 | **Word-level diff** | Changes appear as granular tracked changes, not block replacements |
-| **Tone presets** | One-click rewrites: More favorable, Soften, Market standard, Plain English |
-| **Explanation comments** | Optional Word comment explaining what changed and why |
+| **Tone presets** | One-click rewrites: More favorable, Soften, Market standard (default), Plain English |
+| **Add Comment** | Standalone button to add AI-generated review comments without changing text |
 | **Custom prompts** | Write and save your own rewrite instructions |
 | **OpenAI integration** | GPT-4o-mini (default, cheap), GPT-4o, and other models |
 
@@ -102,11 +102,13 @@ Then restart Word and trust the localhost certificate when prompted.
 2. **Choose** a preset or write a custom prompt:
    - **More favorable** - Rewrite favoring your client
    - **Soften** - Reduce harsh/absolute language
-   - **Market standard** - Align with common terms
+   - **Market standard** - Align with common terms (default)
    - **Plain English** - Remove legal jargon
-3. **Click** "Review Selection →"
+3. **Click** "Review Selection →" (or just click with no prompt for market-standard rewrite)
 4. **Review** the tracked changes in Word
 5. **Accept/Reject** changes as needed
+
+**Note:** Track Changes remains ON after applying changes. The prompt field clears automatically after each successful rewrite.
 
 ### Custom Prompts
 
@@ -118,12 +120,15 @@ Write any instruction in the prompt box:
 
 Use `{selection}` to reference the selected text explicitly in saved prompts.
 
-### Explanation Comments
+### Adding Comments
 
-By default, the add-in adds a Word comment explaining each change. Toggle this in Settings under "Add comment explaining change".
+Use the **"💬 Add Comment"** button to add a Word comment explaining what could be improved in the selected text — without making any changes. This is useful for:
+- Flagging clauses for review by colleagues
+- Adding notes about potential issues
+- Getting AI analysis without modifying the document
 
 Example comment:
-> "Changed delivery timeline from 30 to 45 days and added force majeure exception to give buyer more flexibility."
+> "This indemnification clause is one-sided. Consider adding mutual indemnification or capping liability."
 
 ## Architecture
 
