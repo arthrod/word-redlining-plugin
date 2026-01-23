@@ -623,3 +623,21 @@ section {
         transform: rotate(360deg);
     }
 }
+
+/* Ask Section */
+.ask-section {
+    margin-bottom: var(--spacing-lg);
+}
+
+.ask-answer {
+    margin-top: var(--spacing-md);
+    padding: var(--spacing-md);
+    background-color: var(--secondary-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-sm);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    max-height: 200px;
+    overflow-y: auto;
+}

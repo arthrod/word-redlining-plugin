@@ -109,6 +109,16 @@ function initialize() {
         }
     };
 
+    // Ask section
+    document.getElementById("askToggle").onclick = toggleAskSection;
+    document.getElementById("askBtn").onclick = handleAskQuestion;
+    document.getElementById("askQuestion").onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleAskQuestion();
+        }
+    };
+
     // Initial UI state
     updateUIFromConfig();
 
@@ -169,6 +179,118 @@ function toggleSettings() {
     const header = document.getElementById("settingsToggle");
     content.classList.toggle("active");
     header.classList.toggle("active");
+}
+
+function toggleAskSection() {
+    const content = document.getElementById("askContent");
+    const header = document.getElementById("askToggle");
+    content.classList.toggle("active");
+    header.classList.toggle("active");
+}
+
+async function handleAskQuestion() {
+    if (isProcessing) {
+        addLog("Already processing a request", "warning");
+        return;
+    }
+
+    const question = document.getElementById("askQuestion").value.trim();
+    if (!question) {
+        showError("Please enter a question");
+        return;
+    }
+
+    if (!config.apiKey) {
+        showError("Please enter your OpenAI API key in Settings.");
+        return;
+    }
+
+    const btn = document.getElementById("askBtn");
+    const answerDiv = document.getElementById("askAnswer");
+
+    try {
+        isProcessing = true;
+        btn.classList.add("loading");
+        btn.disabled = true;
+        clearError();
+        answerDiv.style.display = "none";
+
+        // Get selection or full document
+        let contextText = "";
+        await Word.run(async (context) => {
+            const selection = context.document.getSelection();
+            selection.load("text");
+            await context.sync();
+
+            if (selection.text && selection.text.trim()) {
+                contextText = selection.text;
+                addLog(`Using selected text (${contextText.length} chars)`, "info");
+            } else {
+                // Get full document body
+                const body = context.document.body;
+                body.load("text");
+                await context.sync();
+                contextText = body.text;
+                addLog(`Using full document (${contextText.length} chars)`, "info");
+            }
+        });
+
+        if (!contextText.trim()) {
+            throw new Error("No text found in document");
+        }
+
+        // Truncate if too long
+        const maxContext = 8000;
+        if (contextText.length > maxContext) {
+            contextText = contextText.substring(0, maxContext) + "...[truncated]";
+        }
+
+        addLog("Asking question...", "info");
+
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${config.apiKey}`
+            },
+            body: JSON.stringify({
+                model: config.selectedModel,
+                messages: [
+                    {
+                        role: 'system',
+                        content: 'You are a legal contract analyst. Answer questions about the provided contract text. Be concise and specific. If something is not in the text, say so.'
+                    },
+                    {
+                        role: 'user',
+                        content: `Contract text:\n${contextText}\n\nQuestion: ${question}`
+                    }
+                ],
+                temperature: 0.3
+            })
+        });
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.error?.message || `OpenAI API error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const answer = data.choices[0].message.content.trim();
+
+        answerDiv.textContent = answer;
+        answerDiv.style.display = "block";
+        addLog("Answer received", "success");
+
+        // Clear question
+        document.getElementById("askQuestion").value = "";
+
+    } catch (error) {
+        showError(error.message);
+    } finally {
+        isProcessing = false;
+        btn.classList.remove("loading");
+        btn.disabled = false;
+    }
 }
 
 function handlePresetClick(presetKey) {
