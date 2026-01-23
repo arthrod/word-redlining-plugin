@@ -91,7 +91,10 @@ module.exports = (env, argv) => {
       static: {
         directory: path.join(__dirname, 'dist')
       },
-      https: httpsConfig,
+      server: {
+        type: 'https',
+        options: httpsConfig === true ? {} : httpsConfig
+      },
       host: ENV.DEV_SERVER_HOST,
       port: ENV.DEV_SERVER_PORT,
       hot: true,
@@ -630,24 +633,16 @@ module.exports = (env, argv) => {
 
         return middlewares;
       },
-      proxy: {
-        [ENV.OLLAMA_PROXY_PATH]: {
+      proxy: [
+        {
+          context: [ENV.OLLAMA_PROXY_PATH],
           target: ENV.OLLAMA_PROXY_TARGET,
           changeOrigin: true,
           pathRewrite: { [`^${ENV.OLLAMA_PROXY_PATH}`]: '' },
           secure: false,
-          logLevel: 'debug',
           // LLM requests can take a long time
           timeout: 300000, // 5 minutes
           proxyTimeout: 300000, // 5 minutes
-          // Keep connection alive
-          agent: new (require('http').Agent)({
-            keepAlive: true,
-            keepAliveMsecs: 30000,
-            maxSockets: 50,
-            maxFreeSockets: 10,
-            timeout: 300000
-          }),
           // Handle OPTIONS requests (CORS preflight) directly
           bypass: function (req, res, proxyOptions) {
             if (req.method === 'OPTIONS') {
@@ -655,70 +650,19 @@ module.exports = (env, argv) => {
               res.setHeader('Access-Control-Allow-Origin', '*');
               res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
               res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept, X-Requested-With');
-              res.setHeader('Access-Control-Max-Age', '86400'); // Cache preflight for 24 hours
-              res.statusCode = 204; // No content
+              res.setHeader('Access-Control-Max-Age', '86400');
+              res.statusCode = 204;
               res.end();
-              return true; // Don't proxy, we handled it
-            }
-          },
-          onProxyReq: function (proxyReq, req, res) {
-            // Log the proxy request
-            console.log('[Proxy Request]', req.method, req.url, '→', proxyReq.path);
-            try {
-              const headersToLog = {
-                host: req.headers.host,
-                origin: req.headers.origin,
-                referer: req.headers.referer,
-                'user-agent': req.headers['user-agent'],
-                'content-type': req.headers['content-type'],
-                'content-length': req.headers['content-length'],
-                'accept': req.headers['accept'],
-                'x-requested-with': req.headers['x-requested-with']
-              };
-              console.log('[Proxy Request Headers]', headersToLog);
-
-              // Strip Origin/Referer when forwarding to upstream to avoid upstream CORS enforcement
-              if (typeof proxyReq.removeHeader === 'function') {
-                proxyReq.removeHeader('origin');
-                proxyReq.removeHeader('referer');
-              } else {
-                // Fallback: overwrite with empty values
-                proxyReq.setHeader('origin', '');
-                proxyReq.setHeader('referer', '');
-              }
-            } catch (e) {
-              console.log('[Proxy Request Headers] failed to log:', e.message);
+              return true;
             }
           },
           onProxyRes: function (proxyRes, req, res) {
-            // Log the response
-            console.log('[Proxy Response]', req.url, '←', proxyRes.statusCode);
-            // Add CORS headers to the response
             proxyRes.headers['Access-Control-Allow-Origin'] = '*';
             proxyRes.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS';
             proxyRes.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With';
-            try {
-              const headersToLog = {
-                'content-type': proxyRes.headers['content-type'],
-                'content-length': proxyRes.headers['content-length'],
-                'www-authenticate': proxyRes.headers['www-authenticate']
-              };
-              console.log('[Upstream Response Headers]', headersToLog);
-            } catch (e) {
-              console.log('[Upstream Response Headers] failed to log:', e.message);
-            }
           },
           onError: function (err, req, res) {
             console.error('[Proxy Error]', req.url, err.message);
-            console.error('[Proxy Error Details]', {
-              code: err.code,
-              errno: err.errno,
-              syscall: err.syscall,
-              method: req.method,
-              path: req.url
-            });
-
-            // Send error response to client
             if (!res.headersSent) {
               res.writeHead(502, {
                 'Content-Type': 'application/json',
@@ -732,7 +676,7 @@ module.exports = (env, argv) => {
             }
           }
         }
-      }
+      ]
     },
     resolve: {
       extensions: ['.js', '.json']

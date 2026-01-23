@@ -6,6 +6,7 @@
   "scripts": {
     "start": "webpack serve --mode development",
     "build": "webpack --mode production",
+    "build:prod": "webpack --mode production && node scripts/generate-production-manifest.js",
     "lint": "eslint src/**/*.js",
     "test": "jest"
   },
