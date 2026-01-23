@@ -16,6 +16,53 @@ let config = {
 let prompts = [];
 let isProcessing = false;
 
+// Selection limits
+const MAX_SELECTION_CHARS = 10000; // ~2500 tokens
+
+// ============================================================================
+// ERROR HANDLING UTILITIES
+// ============================================================================
+
+/**
+ * Safe wrapper for Office.js Word.run() calls with error handling
+ */
+async function safeOfficeRun(operation, errorMessage = 'An error occurred') {
+    try {
+        return await Word.run(async (context) => {
+            return await operation(context);
+        });
+    } catch (error) {
+        console.error('Office.js error:', error);
+        showError(errorMessage + ': ' + (error.message || error));
+        return null;
+    }
+}
+
+/**
+ * Display an error message prominently in the UI
+ */
+function showError(message) {
+    const errorEl = document.getElementById('error-display');
+    if (errorEl) {
+        errorEl.textContent = message;
+        errorEl.style.display = 'block';
+        // Auto-hide after 10 seconds
+        setTimeout(() => { errorEl.style.display = 'none'; }, 10000);
+    }
+    // Also log to activity log
+    addLog(message, 'error');
+}
+
+/**
+ * Clear the error display
+ */
+function clearError() {
+    const errorEl = document.getElementById('error-display');
+    if (errorEl) {
+        errorEl.style.display = 'none';
+    }
+}
+
 Office.onReady((info) => {
     if (info.host === Office.HostType.Word) {
         initialize();
@@ -408,6 +455,7 @@ async function handleReviewSelection() {
         btn.disabled = true;
 
         // 1. Get Selection
+        clearError(); // Clear any previous errors
         let selectionText = "";
         await Word.run(async (context) => {
             const selection = context.document.getSelection();
@@ -415,8 +463,14 @@ async function handleReviewSelection() {
             await context.sync();
 
             if (!selection.text || !selection.text.trim()) {
-                throw new Error("Please select some text first.");
+                throw new Error("Please select some text in the document first.");
             }
+
+            // Validate selection length
+            if (selection.text.length > MAX_SELECTION_CHARS) {
+                throw new Error(`Selection is too long (${selection.text.length} chars). Please select a shorter passage (max ~2500 words).`);
+            }
+
             selectionText = selection.text;
         });
 
@@ -452,7 +506,7 @@ async function handleReviewSelection() {
         addLog("✅ Changes applied successfully", "success");
 
     } catch (error) {
-        addLog(`Error: ${error.message}`, "error");
+        showError(error.message);
     } finally {
         isProcessing = false;
         btn.classList.remove("loading");

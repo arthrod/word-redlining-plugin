@@ -9,12 +9,12 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Core Functionality
 
-- [ ] **CORE-01**: User can load add-in taskpane in Microsoft Word
-- [ ] **CORE-02**: User can select text in document for rewriting
+- [x] **CORE-01**: User can load add-in taskpane in Microsoft Word
+- [x] **CORE-02**: User can select text in document for rewriting
 - [ ] **CORE-03**: User can enter free-text rewrite instructions
 - [ ] **CORE-04**: System sends selection + instructions to OpenAI API (GPT-4/GPT-4o)
 - [ ] **CORE-05**: System computes word-level diff (not block replacement)
-- [ ] **CORE-06**: System handles API failures and empty selections gracefully
+- [x] **CORE-06**: System handles API failures and empty selections gracefully
 
 ### Output
 
@@ -56,12 +56,12 @@ Which phases cover which requirements. Updated by create-roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CORE-01 | Phase 1 | Pending |
-| CORE-02 | Phase 1 | Pending |
+| CORE-01 | Phase 1 | Complete |
+| CORE-02 | Phase 1 | Complete |
 | CORE-03 | Phase 2 | Pending |
 | CORE-04 | Phase 2 | Pending |
 | CORE-05 | Phase 3 | Pending |
-| CORE-06 | Phase 1 | Pending |
+| CORE-06 | Phase 1 | Complete |
 | OUT-01 | Phase 3 | Pending |
 | OUT-02 | Phase 3 | Pending |
 | OUT-03 | Phase 3 | Pending |

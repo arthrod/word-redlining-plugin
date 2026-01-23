@@ -10,7 +10,7 @@ Transform word-ai-redliner into a production-ready Word add-in that rewrites leg
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
-- [ ] **Phase 1: Fork & Foundation** - Working fork with defensive infrastructure
+- [x] **Phase 1: Fork & Foundation** - Working fork with defensive infrastructure
 - [ ] **Phase 2: OpenAI Integration** - Replace Ollama with OpenAI API
 - [ ] **Phase 3: Word-Level Diff & Output** - Apply changes as native tracked changes
 - [ ] **Phase 4: UX Refinement** - Production-ready experience
@@ -29,8 +29,8 @@ Transform word-ai-redliner into a production-ready Word add-in that rewrites leg
 **Plans**: TBD
 
 Plans:
-- [ ] 01-01: Fork repository and verify build
-- [ ] 01-02: Add error boundaries around Office.js calls
+- [x] 01-01: Fork repository and verify build
+- [x] 01-02: Add error boundaries around Office.js calls
 
 ### Phase 2: OpenAI Integration
 **Goal**: Replace Ollama with OpenAI API for clause rewriting
@@ -86,7 +86,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Fork & Foundation | 0/2 | Not started | - |
+| 1. Fork & Foundation | 2/2 | Complete | 2026-01-23 |
 | 2. OpenAI Integration | 0/2 | Not started | - |
 | 3. Word-Level Diff & Output | 0/2 | Not started | - |
 | 4. UX Refinement | 0/2 | Not started | - |

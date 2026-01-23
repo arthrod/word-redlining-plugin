@@ -464,6 +464,18 @@ section {
     color: var(--error-color);
 }
 
+/* Error Banner */
+.error-banner {
+    background-color: #fee2e2;
+    border: 1px solid #ef4444;
+    color: #b91c1c;
+    padding: 12px;
+    margin-bottom: var(--spacing-md);
+    border-radius: var(--border-radius-sm);
+    font-size: var(--font-size-base);
+    font-weight: 500;
+}
+
 /* Modal */
 .modal {
     display: none;
