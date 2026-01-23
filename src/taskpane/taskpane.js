@@ -7,7 +7,7 @@ import { applyTokenMapStrategy, applySentenceDiffStrategy } from 'office-word-di
 // Global configuration (defaults from env, overridable via UI/localStorage)
 let config = {
     apiKey: '',
-    selectedModel: process.env.DEFAULT_MODEL || 'gpt-4o',
+    selectedModel: process.env.DEFAULT_MODEL || 'gpt-4o-mini',
     trackChangesEnabled: true,
     lineDiffEnabled: false
 };
@@ -369,7 +369,7 @@ function populateModels(models) {
 
     // If no models or no GPT models, show defaults
     if (gptModels.length === 0) {
-        ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo'].forEach(modelId => {
+        ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo'].forEach(modelId => {
             const option = document.createElement('option');
             option.value = modelId;
             option.textContent = modelId;
