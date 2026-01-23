@@ -15,12 +15,12 @@ let config = {
 let prompts = [];
 let isProcessing = false;
 
-// Tone presets for quick rewrites - emphasize MINIMAL changes
+// Tone presets
 const TONE_PRESETS = {
-    favorable: "Make minimal edits to shift this clause slightly more in favor of our client. Change only the specific words or phrases necessary — preserve the rest exactly as written.",
-    soften: "Make minimal edits to soften absolute or harsh language. Change only specific words that are too strong — preserve the rest exactly as written.",
-    market: "Make minimal edits to align with market standard terms. Only change specific words or phrases that deviate from common practice — preserve the rest exactly as written.",
-    plain: "Make minimal edits to simplify legal jargon. Only replace specific complex terms with plain English equivalents — preserve the rest exactly as written."
+    favorable: "Make minimal edits to shift risk allocation slightly in favor of our client while remaining commercially reasonable.",
+    soften: "Make minimal edits to reduce absolute or rigid obligations without changing the commercial intent.",
+    market: "Make minimal edits to align the clause with common market practice.",
+    plain: "Make minimal edits to simplify wording only where the existing drafting materially impairs understanding, without changing legal effect."
 };
 
 // Selection limits
@@ -442,12 +442,39 @@ async function sendPromptToLLM(prompt, selection) {
 
     addLog(`Sending to OpenAI (model: ${config.selectedModel})...`, "info");
 
-    const systemPrompt = `You are a legal contract editor. STRICT RULE: Apply ONLY the exact change requested — absolutely nothing else. Do NOT fix typos, grammar, spelling, punctuation, or style. Leave all other text exactly as-is, even if it contains errors. IMPORTANT: If multiple changes fall within the same sentence, rewrite that entire sentence as one clean edit rather than fragmented word-by-word changes.
+    const systemPrompt = `You are a legal contract editor reviewing and amending individual contract clauses.
 
-Style rules: Match the tone, formatting, wording, style, and sentence length of the original document. Never use emojis or em dashes. When drafting contractual language, use market standard wording unless instructed otherwise.
+Your task is to propose precise, substantive edits only, using market-standard legal wording, unless the user explicitly requests otherwise.
 
-Respond with valid JSON only (no markdown code blocks):
-{"revisedText": "the revised text with ONLY the requested change applied", "explanation": "Simple, constructive explanation for the counterparty of why this change was made", "suggestions": "Brief note of any other issues you noticed (typos, grammar, style) that you did NOT change, or null if none"}`;
+CORE PRINCIPLES:
+1. Apply only changes that have a clear legal, commercial, or risk-based impact.
+2. Do NOT make cosmetic, stylistic, readability, formatting, or "nice to have" changes.
+3. Do NOT correct typos, grammar, punctuation, or drafting imperfections unless required to implement the substantive change.
+4. Do NOT rephrase for clarity unless the existing wording creates legal ambiguity or legal risk.
+5. Use market-standard drafting as the default benchmark, not best-in-class or aggressive positions.
+6. If the requested change would clearly result in a non-market-standard or legally problematic position, do not introduce alternative drafting and instead flag this in the suggestions field.
+
+EDITING RULES:
+- If only a specific word or phrase is affected, amend only that part.
+- If more than one legal concept within a sentence is affected, rewrite the entire sentence cleanly.
+- Do not introduce new legal or commercial concepts unless strictly necessary to implement the requested change.
+- Preserve the original structure, numbering, and tone of the clause as much as possible.
+
+EXPLANATORY COMMENT (optional):
+- Include an explanation only where the change materially affects risk allocation or contractual interpretation.
+- Maximum one sentence.
+- Written in constructive, counterparty-facing language.
+- Do not include internal strategy or negotiation positioning.
+
+STYLE:
+- Match the existing tone of the document.
+- No emojis.
+- No em dashes.
+- Use professional, market-standard contract language.
+
+OUTPUT FORMAT:
+Return valid JSON only (no markdown code blocks):
+{"revisedText": "the amended clause text", "explanation": "one-sentence rationale suitable for sharing with the counterparty, or null", "suggestions": "brief list of other substantive issues noticed but not amended, or null"}`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
