@@ -24,9 +24,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### UX
 
-- [ ] **UX-01**: Taskpane has minimal, focused UI
-- [ ] **UX-02**: User can select tone presets (e.g., "More favorable", "Soften language")
-- [ ] **UX-03**: System remembers recent instructions for reuse
+- [x] **UX-01**: Taskpane has minimal, focused UI
+- [x] **UX-02**: User can select tone presets (e.g., "More favorable", "Soften language")
+- [x] **UX-03**: System remembers recent instructions for reuse
 
 ## v2 Requirements
 
@@ -65,9 +65,9 @@ Which phases cover which requirements. Updated by create-roadmap.
 | OUT-01 | Phase 3 | Complete |
 | OUT-02 | Phase 3 | Complete |
 | OUT-03 | Phase 3 | Complete |
-| UX-01 | Phase 4 | Pending |
-| UX-02 | Phase 4 | Pending |
-| UX-03 | Phase 4 | Pending |
+| UX-01 | Phase 4 | Complete |
+| UX-02 | Phase 4 | Complete |
+| UX-03 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 12 total

@@ -15,6 +15,14 @@ let config = {
 let prompts = [];
 let isProcessing = false;
 
+// Tone presets for quick rewrites
+const TONE_PRESETS = {
+    favorable: "Rewrite this clause to be more favorable to our client while remaining legally sound and professionally worded.",
+    soften: "Soften the language in this clause. Reduce absolute terms, add reasonable qualifications, and make the tone less aggressive.",
+    market: "Revise this clause to align with market standard terms. Keep it balanced and use commonly accepted language.",
+    plain: "Rewrite this legal text in plain, simple English while maintaining legal accuracy. Remove jargon and make it accessible."
+};
+
 // Selection limits
 const MAX_SELECTION_CHARS = 10000; // ~2500 tokens
 
@@ -88,6 +96,11 @@ function initialize() {
     document.getElementById("savePromptConfirmBtn").onclick = handleSavePrompt;
     document.getElementById("savePromptCancelBtn").onclick = hideSavePromptModal;
 
+    // Preset button handlers
+    document.querySelectorAll('.btn-preset').forEach(btn => {
+        btn.onclick = () => handlePresetClick(btn.dataset.preset);
+    });
+
     // Initial UI state
     updateUIFromConfig();
 
@@ -148,6 +161,14 @@ function toggleSettings() {
     const header = document.getElementById("settingsToggle");
     content.classList.toggle("active");
     header.classList.toggle("active");
+}
+
+function handlePresetClick(presetKey) {
+    const preset = TONE_PRESETS[presetKey];
+    if (preset) {
+        document.getElementById('promptTextarea').value = preset;
+        addLog(`Loaded preset: ${presetKey}`, "info");
+    }
 }
 
 // ============================================================================

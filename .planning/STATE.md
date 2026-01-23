@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-01-23)
 
 ## Current Position
 
-Phase: 4 of 5 (UX Refinement)
+Phase: 5 of 5 (Change Explanations)
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-01-23 — Phase 3 complete
+Last activity: 2026-01-23 — Phase 4 complete
 
-Progress: ██████░░░░ 60%
+Progress: ████████░░ 80%
 
 ## Performance Metrics
 

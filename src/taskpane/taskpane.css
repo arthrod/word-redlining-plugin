@@ -426,7 +426,7 @@ section {
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius-md);
     padding: var(--spacing-md);
-    max-height: 200px;
+    max-height: 120px;
     overflow-y: auto;
     font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
     font-size: var(--font-size-sm);
@@ -462,6 +462,42 @@ section {
 
 .log-error {
     color: var(--error-color);
+}
+
+/* Preset Buttons */
+.preset-section {
+    margin-bottom: var(--spacing-md);
+}
+
+.preset-section label {
+    display: block;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    color: var(--secondary-text);
+    margin-bottom: var(--spacing-sm);
+}
+
+.preset-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-xs);
+}
+
+.btn-preset {
+    padding: 6px 12px;
+    font-size: 12px;
+    background-color: var(--secondary-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    color: var(--primary-text);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-preset:hover {
+    background-color: var(--accent-color);
+    border-color: var(--accent-color);
+    color: white;
 }
 
 /* Error Banner */

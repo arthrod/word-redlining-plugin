@@ -13,7 +13,7 @@ Transform word-ai-redliner into a production-ready Word add-in that rewrites leg
 - [x] **Phase 1: Fork & Foundation** - Working fork with defensive infrastructure
 - [x] **Phase 2: OpenAI Integration** - Replace Ollama with OpenAI API
 - [x] **Phase 3: Word-Level Diff & Output** - Apply changes as native tracked changes
-- [ ] **Phase 4: UX Refinement** - Production-ready experience
+- [x] **Phase 4: UX Refinement** - Production-ready experience
 - [ ] **Phase 5: Change Explanations** - Add Word comments explaining each change
 
 ## Phase Details
@@ -77,8 +77,8 @@ Plans:
 **Plans**: TBD
 
 Plans:
-- [ ] 04-01: Simplify taskpane UI
-- [ ] 04-02: Add tone presets and instruction history
+- [x] 04-01: Simplify taskpane UI
+- [x] 04-02: Add tone presets and instruction history
 
 ### Phase 5: Change Explanations
 **Goal**: Add Word comments explaining each change for transparency
@@ -105,7 +105,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Fork & Foundation | 2/2 | Complete | 2026-01-23 |
 | 2. OpenAI Integration | 2/2 | Complete | 2026-01-23 |
 | 3. Word-Level Diff & Output | 2/2 | Complete | 2026-01-23 |
-| 4. UX Refinement | 0/2 | Not started | - |
+| 4. UX Refinement | 2/2 | Complete | 2026-01-23 |
 | 5. Change Explanations | 0/2 | Not started | - |
 
 ---
