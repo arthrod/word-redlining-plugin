@@ -592,7 +592,7 @@ SENTENCE REWRITE RULE:
 If your change affects multiple words in ONE sentence, rewrite that entire sentence. But do NOT touch other sentences.
 
 OUTPUT FORMAT (JSON only, no markdown):
-{"revisedText": "the amended text", "explanation": "one sentence for counterparty or null", "suggestions": "issues you noticed but did NOT change, or null"}`;
+{"revisedText": "the amended text", "explanation": "one sentence explaining the rationale and why this is a reasonable position for the counterparty to accept, or null", "suggestions": "issues you noticed but did NOT change, or null"}`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
