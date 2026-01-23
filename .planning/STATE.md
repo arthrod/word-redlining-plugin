@@ -44,7 +44,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+- **FINAL**: Remove .planning/ from repo before release (user wants clean software repo)
 
 ### Blockers/Concerns
 
