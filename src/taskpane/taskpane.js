@@ -575,6 +575,13 @@ DRAFTING APPROACH:
 - Avoid aggressive, one-sided, or unusual positions unless specifically requested
 - When adding new language, integrate it naturally with the existing clause structure
 
+DEFINED TERMS AND REFERENCES:
+- Preserve all defined terms exactly as they appear (e.g., "Supplier", "Customer", "Confidential Information")
+- When adding new language, use existing defined terms from the clause - do not introduce variations
+- Maintain correct capitalization for defined terms (capitalized = defined term, lowercase = general meaning)
+- Preserve cross-references to other clauses, schedules, or exhibits exactly as written
+- If the clause references a specific party (e.g., "the Supplier"), continue using that exact term
+
 STRICT EDITING RULES:
 1. Change ONLY what is necessary to implement the requested amendment
 2. Do NOT substitute synonyms (keep "shall" as "shall", "will" as "will", etc.)
