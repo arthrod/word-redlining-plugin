@@ -14,7 +14,7 @@ Transform word-ai-redliner into a production-ready Word add-in that rewrites leg
 - [x] **Phase 2: OpenAI Integration** - Replace Ollama with OpenAI API
 - [x] **Phase 3: Word-Level Diff & Output** - Apply changes as native tracked changes
 - [x] **Phase 4: UX Refinement** - Production-ready experience
-- [ ] **Phase 5: Change Explanations** - Add Word comments explaining each change
+- [x] **Phase 5: Change Explanations** - Add Word comments explaining each change
 
 ## Phase Details
 
@@ -92,8 +92,7 @@ Plans:
 **Plans**: TBD
 
 Plans:
-- [ ] 05-01: Research Word comment API
-- [ ] 05-02: Implement explanation toggle and comment insertion
+- [x] 05-01: Implement explanation toggle and comment insertion
 
 ## Progress
 
@@ -106,7 +105,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 2. OpenAI Integration | 2/2 | Complete | 2026-01-23 |
 | 3. Word-Level Diff & Output | 2/2 | Complete | 2026-01-23 |
 | 4. UX Refinement | 2/2 | Complete | 2026-01-23 |
-| 5. Change Explanations | 0/2 | Not started | - |
+| 5. Change Explanations | 1/1 | Complete | 2026-01-23 |
 
 ---
 *Roadmap created: 2026-01-23*

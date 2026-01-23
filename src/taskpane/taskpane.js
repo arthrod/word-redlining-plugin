@@ -9,7 +9,8 @@ let config = {
     apiKey: '',
     selectedModel: process.env.DEFAULT_MODEL || 'gpt-4o-mini',
     trackChangesEnabled: true,
-    lineDiffEnabled: false
+    lineDiffEnabled: false,
+    explainChanges: true  // Default ON - add comment explaining changes
 };
 
 let prompts = [];
@@ -130,13 +131,15 @@ function saveSettings() {
     const apiKey = document.getElementById("apiKey").value.trim();
     const trackChanges = document.getElementById("trackChangesCheckbox").checked;
     const lineDiff = document.getElementById("lineDiffCheckbox").checked;
+    const explainChanges = document.getElementById("explainChangesCheckbox").checked;
     const selectedModel = document.getElementById("modelSelect").value;
 
     config = {
         apiKey: apiKey,
         selectedModel: selectedModel || config.selectedModel,
         trackChangesEnabled: trackChanges,
-        lineDiffEnabled: lineDiff
+        lineDiffEnabled: lineDiff,
+        explainChanges: explainChanges
     };
 
     try {
@@ -154,6 +157,7 @@ function updateUIFromConfig() {
     document.getElementById("apiKey").value = config.apiKey;
     document.getElementById("trackChangesCheckbox").checked = config.trackChangesEnabled;
     document.getElementById("lineDiffCheckbox").checked = config.lineDiffEnabled;
+    document.getElementById("explainChangesCheckbox").checked = config.explainChanges;
 }
 
 function toggleSettings() {
@@ -434,6 +438,13 @@ async function sendPromptToLLM(prompt, selection) {
 
     addLog(`Sending to OpenAI (model: ${config.selectedModel})...`, "info");
 
+    // System prompt depends on whether we want explanations
+    const systemPrompt = config.explainChanges
+        ? `You are a legal contract editor. Respond with valid JSON only, no markdown code blocks:
+{"revisedText": "the revised clause text here", "explanation": "One sentence explaining what changed, in plain constructive language."}
+Keep the explanation concise and simple. Do not include any text outside the JSON object.`
+        : 'You are a legal contract editor. Return ONLY the revised text with no explanations, commentary, preamble, or introductory phrases.';
+
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -443,14 +454,8 @@ async function sendPromptToLLM(prompt, selection) {
         body: JSON.stringify({
             model: config.selectedModel,
             messages: [
-                {
-                    role: 'system',
-                    content: 'You are a legal contract editor. Return ONLY the revised text with no explanations, commentary, preamble, or introductory phrases. Do not include phrases like "Here is the revised text" or similar.'
-                },
-                {
-                    role: 'user',
-                    content: fullPrompt
-                }
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: fullPrompt }
             ],
             temperature: 0.3
         })
@@ -462,7 +467,24 @@ async function sendPromptToLLM(prompt, selection) {
     }
 
     const data = await response.json();
-    return data.choices[0].message.content.trim();
+    const content = data.choices[0].message.content.trim();
+
+    // Parse response based on mode
+    if (config.explainChanges) {
+        try {
+            const parsed = JSON.parse(content);
+            return {
+                revisedText: parsed.revisedText,
+                explanation: parsed.explanation
+            };
+        } catch (e) {
+            // Fallback if JSON parsing fails
+            addLog("Warning: Could not parse explanation, continuing without comment", "warning");
+            return { revisedText: content, explanation: null };
+        }
+    }
+
+    return { revisedText: content, explanation: null };
 }
 
 async function handleReviewSelection() {
@@ -512,10 +534,12 @@ async function handleReviewSelection() {
         addLog(`Processing selection (${selectionText.length} chars)...`, "info");
 
         // 2. Call LLM
-        const response = await sendPromptToLLM(promptText, selectionText);
+        const llmResponse = await sendPromptToLLM(promptText, selectionText);
+        const revisedText = llmResponse.revisedText;
+        const explanation = llmResponse.explanation;
 
         addLog("✅ LLM Response received", "success");
-        addLog(`Response: ${response.substring(0, 100)}${response.length > 100 ? '...' : ''}`, "info");
+        addLog(`Response: ${revisedText.substring(0, 100)}${revisedText.length > 100 ? '...' : ''}`, "info");
 
         // 3. Apply Diff Logic
         addLog("Applying changes...", "info");
@@ -532,13 +556,27 @@ async function handleReviewSelection() {
             }
 
             if (config.lineDiffEnabled) {
-                await applySentenceDiffStrategy(context, selection, selectionText, response, addLog);
+                await applySentenceDiffStrategy(context, selection, selectionText, revisedText, addLog);
             } else {
-                await applyTokenMapStrategy(context, selection, selectionText, response, addLog);
+                await applyTokenMapStrategy(context, selection, selectionText, revisedText, addLog);
             }
         });
 
         addLog("✅ Changes applied successfully", "success");
+
+        // 4. Add explanation comment if enabled
+        if (explanation) {
+            try {
+                await Word.run(async (context) => {
+                    const selection = context.document.getSelection();
+                    selection.insertComment(explanation);
+                    await context.sync();
+                });
+                addLog("💬 Explanation comment added", "info");
+            } catch (commentError) {
+                addLog("Note: Could not add comment (may not be supported)", "warning");
+            }
+        }
 
     } catch (error) {
         showError(error.message);
