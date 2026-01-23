@@ -1,27 +1,26 @@
 {
-  "name": "word-ai-redliner",
+  "name": "word-redlining-plugin",
   "version": "1.0.0",
-  "description": "AI-powered contract review and editing for Microsoft Word with word-level tracked changes",
+  "description": "AI-powered legal clause rewriting for Microsoft Word with word-level tracked changes",
   "main": "src/taskpane/taskpane.js",
   "scripts": {
     "start": "webpack serve --mode development",
     "build": "webpack --mode production",
     "lint": "eslint src/**/*.js",
-    "test": "jest",
-    "test:e2e": "node src/e2e/test-runner.js",
-    "trigger-next": "node src/e2e/trigger-next-iteration.js trigger",
-    "check-loop": "node src/e2e/trigger-next-iteration.js status"
+    "test": "jest"
   },
   "type": "module",
   "keywords": [
     "office-add-in",
     "word",
     "ai",
-    "ollama",
-    "contract-review"
+    "openai",
+    "legal",
+    "contract-review",
+    "tracked-changes"
   ],
-  "author": "",
-  "license": "ISC",
+  "author": "Based on word-ai-redliner by yuch85",
+  "license": "MIT",
   "dependencies": {
     "diff-match-patch": "^1.0.5",
     "office-word-diff": "github:yuch85/office-word-diff"

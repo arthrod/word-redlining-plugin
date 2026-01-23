@@ -1,210 +1,98 @@
-# Word AI Redliner
+# Word Redlining Plugin
 
-AI-powered Microsoft Word add-in that applies word-level tracked changes using
-a structure-aware diff strategy.
+AI-powered Microsoft Word add-in for legal clause rewriting with word-level tracked changes.
 
-**Project history**: This library was extracted from a private codebase and open-sourced as a standalone project in Jan 2026.
+**Based on**: [word-ai-redliner](https://github.com/yuch85/word-ai-redliner) by yuch85
 
 ## Features
 
-- Word-level diffs with tracked changes
-- Token map strategy with sentence fallback
-- Prompt management for custom review templates
+- **Word-level tracked changes** - Not block replacement, real redlining
+- **OpenAI integration** - GPT-4o-mini, GPT-4o, and other models
+- **Tone presets** - Quick rewrites: More favorable, Soften, Market standard, Plain English
+- **Explanation comments** - Optional Word comments explaining each change
+- **Prompt management** - Save and reuse custom prompts
 
-## Setup
+## Quick Start
 
 ### Prerequisites
 
 - Node.js 18+
-- Docker (optional, for Ollama)
+- Microsoft Word (desktop)
+- OpenAI API key
 
-### Local HTTPS Certificates (PEM files)
-
-The dev server runs over HTTPS. For Word to load the add-in, the certificate
-must be trusted on the machine running Word.
-
-Place your cert files in the project root:
-
-- `server.pem` (certificate)
-- `server-key.pem` (private key)
-
-If those files are not found, webpack will fall back to a self-signed cert,
-which will be blocked by Word unless explicitly trusted.
-
-You can also set environment variables to use custom filenames:
+### Setup
 
 ```bash
-SSL_CERT_FILE=my-cert.pem SSL_KEY_FILE=my-key.pem npm start
-```
-
-#### Option A: mkcert (recommended for dev)
-
-1. Install [mkcert](https://github.com/FiloSottile/mkcert) on the server machine.
-2. Create a local CA and generate a cert for your host:
-
-```bash
-mkcert -install
-
-# For localhost (same machine):
-mkcert localhost
-
-# For a remote server (use your actual IP or hostname):
-mkcert <your-server-ip-or-hostname>
-```
-
-This creates two files (e.g., `localhost.pem` and `localhost-key.pem`).
-
-Rename them to what webpack expects:
-
-```bash
-cp localhost.pem server.pem
-cp localhost-key.pem server-key.pem
-```
-
-#### Option B: OpenSSL (manual)
-
-```bash
-# Replace <YOUR_HOST> with localhost or your server IP/hostname
-openssl req -x509 -nodes -days 365 \
-  -newkey rsa:2048 \
-  -keyout server-key.pem \
-  -out server.pem \
-  -subj "/CN=<YOUR_HOST>"
-```
-
-This generates a self-signed cert. You must install the cert on the Windows
-client for Word to trust it.
-
-### Trust the Certificate on Windows
-
-On the Windows PC running Word:
-
-1. Copy the `.pem` cert file to the Windows PC.
-2. Convert PEM to CRT (if needed):
-
-```powershell
-openssl x509 -in server.pem -out server.crt
-```
-
-3. Open **certmgr.msc** (run as Administrator).
-4. Navigate to **Trusted Root Certification Authorities** → **Certificates**.
-5. Right-click → **All Tasks** → **Import...**
-6. Select the `.crt` file and finish the wizard.
-
-If you used mkcert, you can also install the mkcert root CA on Windows instead
-of the leaf cert:
-
-- Copy the mkcert root CA from the server machine (find it via `mkcert -CAROOT`)
-- Import it into **Trusted Root Certification Authorities**
-
-### Configure Environment
-
-Create a `.env` file based on `.env.example`:
-
-```bash
-cp .env.example .env
-```
-
-#### Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `HOST` | `localhost` | Hostname for manifest URLs |
-| `PORT` | `3000` | Port for manifest URLs |
-| `PROTOCOL` | `https` | Protocol for manifest URLs |
-| `DEV_SERVER_HOST` | `0.0.0.0` | Host to bind webpack dev server |
-| `DEV_SERVER_PORT` | `3000` | Port for webpack dev server |
-| `SSL_CERT_FILE` | `server.pem` | Path to SSL certificate |
-| `SSL_KEY_FILE` | `server-key.pem` | Path to SSL private key |
-| `OLLAMA_PROXY_PATH` | `/ollama` | Local proxy path for LLM requests |
-| `OLLAMA_PROXY_TARGET` | `http://localhost:11434` | Upstream Ollama server URL |
-| `DEFAULT_OLLAMA_URL` | `/ollama` | Default Ollama URL shown in UI |
-| `DEFAULT_MODEL` | `gpt-oss:20b` | Default model shown in UI |
-
-Example `.env` for a remote Ollama server:
-
-```env
-HOST=192.168.1.100
-PORT=3000
-PROTOCOL=https
-OLLAMA_PROXY_TARGET=http://192.168.1.50:11434
-DEFAULT_MODEL=llama3:8b
-```
-
-Users can override `DEFAULT_OLLAMA_URL` and `DEFAULT_MODEL` via the add-in
-settings UI; those overrides persist in localStorage.
-
-The manifest is generated from `manifest.template.xml` using
-`scripts/generate-manifest.js` when webpack runs.
-
-### Install and Run
-
-```bash
+# Clone and install
+git clone https://github.com/Lordlaafje/word-redlining-plugin.git
+cd word-redlining-plugin
 npm install
+
+# Start dev server
 npm start
 ```
 
-### Sideload the Add-in (Word on Windows)
+### Sideload in Word
 
-1. Build or start the dev server:
-   - Dev: `npm start`
-   - Prod: `npm run build`
+**Mac:**
+1. Copy `manifest.xml` to `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/`
+2. Restart Word
+3. Trust the localhost certificate when prompted
 
-2. Ensure the manifest points to the correct host (see scenarios below).
+**Windows:**
+1. Open Word → Insert → Get Add-ins → My Add-ins
+2. Add from file → Select `manifest.xml`
+3. Trust the certificate if prompted
 
-3. Open Word and go to **Insert** → **Get Add-ins** → **My Add-ins**.
-4. Click **Add a custom add-in** → **Add from file...**.
-5. Select the `manifest.xml` file and confirm.
+### Configure
 
-If Word shows a "blocked because it isn't signed" error, the client does not
-trust your HTTPS cert. Follow the certificate trust steps above.
+1. Open the add-in taskpane in Word
+2. Go to Settings
+3. Enter your OpenAI API key
+4. Click Save Settings
 
-### Sideload the Add-in (Word on Mac)
+## Usage
 
-1. Start the dev server: `npm start`
-2. Open Word → **Insert** → **Add-ins** → **My Add-ins**.
-3. Click **Add a custom add-in** → **Add from file...** and select `manifest.xml`.
-4. Trust the certificate in Keychain if prompted.
+1. Select text in your Word document
+2. Choose a preset (More favorable, Soften, etc.) or write a custom prompt
+3. Click "Review Selection"
+4. Changes appear as tracked changes with optional explanation comment
 
-### Scenarios: Same Machine vs Remote Machine
+## Configuration
 
-**Scenario A: Word and the dev server are on the same machine**
+Create a `.env` file for custom settings:
 
-- Use `https://localhost:3000/...` in the manifest.
-- Generate a cert for `localhost`.
-- Trust the cert on that same machine.
+```env
+# Server
+HOST=localhost
+PORT=3000
+PROTOCOL=https
 
-**Scenario B: Word is on a different machine (e.g., Windows PC accessing a Linux server)**
-
-- Use `https://<server-ip-or-hostname>:3000/...` in the manifest.
-- Generate a cert for your server's IP or hostname.
-- Copy the cert to the **Word client machine** and trust it there.
-- Ensure the server firewall allows inbound TCP 3000.
-
-### Notes
-
-- The manifest is generated from `manifest.template.xml` and output as
-  `manifest.xml` in the project root. Use the generated file for sideloading.
-- If the Word client cannot reach the server URL, verify network routing and
-  firewall rules allow inbound TCP 3000 on the server.
-- PEM files (`server.pem`, `server-key.pem`) are gitignored by default. Do not
-  commit private keys to the repo.
-
-## Project Structure
-
-See `ARCHITECTURE.md` for details.
+# Defaults
+DEFAULT_MODEL=gpt-4o-mini
+```
 
 ## Licensing
 
 This project is dual-licensed:
 
-- **MIT License** applies to the Word add-in codebase.
-- **AGPLv3 License** applies to the `office-word-diff` library (used as a dependency).
+- **MIT License** - Applies to the Word add-in codebase
+- **AGPLv3 License** - Applies to the `office-word-diff` library dependency
 
 See `LICENSE` and `LICENSE-AGPL` for details.
 
-## Testing
+### Attribution
 
-The previous test suite referenced modules that are not present in the current
-minimal codebase. The test directory is left empty and ready for new tests once
-refactoring is complete.
+This project is based on [word-ai-redliner](https://github.com/yuch85/word-ai-redliner) by yuch85, which provided the foundation for Word add-in structure and the office-word-diff integration.
+
+## Development
+
+```bash
+npm start       # Start dev server
+npm run build   # Production build
+npm run lint    # Run linter
+```
+
+## Architecture
+
+See `ARCHITECTURE.md` for technical details.
