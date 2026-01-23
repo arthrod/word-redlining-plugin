@@ -12,8 +12,9 @@ Transform word-ai-redliner into a production-ready Word add-in that rewrites leg
 
 - [x] **Phase 1: Fork & Foundation** - Working fork with defensive infrastructure
 - [x] **Phase 2: OpenAI Integration** - Replace Ollama with OpenAI API
-- [ ] **Phase 3: Word-Level Diff & Output** - Apply changes as native tracked changes
+- [x] **Phase 3: Word-Level Diff & Output** - Apply changes as native tracked changes
 - [ ] **Phase 4: UX Refinement** - Production-ready experience
+- [ ] **Phase 5: Change Explanations** - Add Word comments explaining each change
 
 ## Phase Details
 
@@ -61,8 +62,8 @@ Plans:
 **Plans**: TBD
 
 Plans:
-- [ ] 03-01: Wire diff engine to OpenAI output
-- [ ] 03-02: Validate tracked changes insertion
+- [x] 03-01: Wire diff engine to OpenAI output
+- [x] 03-02: Validate tracked changes insertion
 
 ### Phase 4: UX Refinement
 **Goal**: Production-ready user experience
@@ -70,7 +71,7 @@ Plans:
 **Requirements**: UX-01, UX-02, UX-03
 **Success Criteria** (what must be TRUE):
   1. Taskpane has minimal, focused UI (no clutter)
-  2. User can select tone presets (e.g., "More favorable", "Soften language")
+  2. User can select tone presets (e.g., "More favorable", "Soften language", "Market standard")
   3. System remembers recent instructions for reuse
 **Research**: Unlikely (standard UX patterns)
 **Plans**: TBD
@@ -78,6 +79,21 @@ Plans:
 Plans:
 - [ ] 04-01: Simplify taskpane UI
 - [ ] 04-02: Add tone presets and instruction history
+
+### Phase 5: Change Explanations
+**Goal**: Add Word comments explaining each change for transparency
+**Depends on**: Phase 4
+**Requirements**: ENH-01
+**Success Criteria** (what must be TRUE):
+  1. User can toggle "Explain changes" option
+  2. When enabled, Word comments are added explaining rationale for each change
+  3. Comments are linked to the specific changed text
+**Research**: Likely (Word comment API, prompt engineering for explanations)
+**Plans**: TBD
+
+Plans:
+- [ ] 05-01: Research Word comment API
+- [ ] 05-02: Implement explanation toggle and comment insertion
 
 ## Progress
 
@@ -88,8 +104,9 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Fork & Foundation | 2/2 | Complete | 2026-01-23 |
 | 2. OpenAI Integration | 2/2 | Complete | 2026-01-23 |
-| 3. Word-Level Diff & Output | 0/2 | Not started | - |
+| 3. Word-Level Diff & Output | 2/2 | Complete | 2026-01-23 |
 | 4. UX Refinement | 0/2 | Not started | - |
+| 5. Change Explanations | 0/2 | Not started | - |
 
 ---
 *Roadmap created: 2026-01-23*

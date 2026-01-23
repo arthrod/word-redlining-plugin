@@ -13,14 +13,14 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **CORE-02**: User can select text in document for rewriting
 - [x] **CORE-03**: User can enter free-text rewrite instructions
 - [x] **CORE-04**: System sends selection + instructions to OpenAI API (GPT-4/GPT-4o)
-- [ ] **CORE-05**: System computes word-level diff (not block replacement)
+- [x] **CORE-05**: System computes word-level diff (not block replacement)
 - [x] **CORE-06**: System handles API failures and empty selections gracefully
 
 ### Output
 
-- [ ] **OUT-01**: System applies changes as native Word tracked changes
-- [ ] **OUT-02**: Changes appear inline at selection point (no copy-paste workflow)
-- [ ] **OUT-03**: Typical clause rewrite completes in under 3 seconds
+- [x] **OUT-01**: System applies changes as native Word tracked changes
+- [x] **OUT-02**: Changes appear inline at selection point (no copy-paste workflow)
+- [x] **OUT-03**: Typical clause rewrite completes in under 3 seconds
 
 ### UX
 
@@ -60,11 +60,11 @@ Which phases cover which requirements. Updated by create-roadmap.
 | CORE-02 | Phase 1 | Complete |
 | CORE-03 | Phase 2 | Complete |
 | CORE-04 | Phase 2 | Complete |
-| CORE-05 | Phase 3 | Pending |
+| CORE-05 | Phase 3 | Complete |
 | CORE-06 | Phase 1 | Complete |
-| OUT-01 | Phase 3 | Pending |
-| OUT-02 | Phase 3 | Pending |
-| OUT-03 | Phase 3 | Pending |
+| OUT-01 | Phase 3 | Complete |
+| OUT-02 | Phase 3 | Complete |
+| OUT-03 | Phase 3 | Complete |
 | UX-01 | Phase 4 | Pending |
 | UX-02 | Phase 4 | Pending |
 | UX-03 | Phase 4 | Pending |

@@ -403,7 +403,13 @@ function populateModels(models) {
 // ============================================================================
 
 async function sendPromptToLLM(prompt, selection) {
-    const fullPrompt = prompt.replace(/{selection}/g, selection);
+    // If prompt contains {selection}, replace it; otherwise append the selection
+    let fullPrompt;
+    if (prompt.includes('{selection}')) {
+        fullPrompt = prompt.replace(/{selection}/g, selection);
+    } else {
+        fullPrompt = `${prompt}\n\nText to revise:\n${selection}`;
+    }
 
     addLog(`Sending to OpenAI (model: ${config.selectedModel})...`, "info");
 
