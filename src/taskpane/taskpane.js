@@ -6,9 +6,8 @@ import { applyTokenMapStrategy, applySentenceDiffStrategy } from 'office-word-di
 
 // Global configuration (defaults from env, overridable via UI/localStorage)
 let config = {
-    ollamaUrl: process.env.DEFAULT_OLLAMA_URL || '/ollama',
     apiKey: '',
-    selectedModel: process.env.DEFAULT_MODEL || 'gpt-oss:20b',
+    selectedModel: process.env.DEFAULT_MODEL || 'gpt-4o',
     trackChangesEnabled: true,
     lineDiffEnabled: false
 };
@@ -115,14 +114,12 @@ function loadSettings() {
 }
 
 function saveSettings() {
-    const ollamaUrl = document.getElementById("ollamaUrl").value.trim();
     const apiKey = document.getElementById("apiKey").value.trim();
     const trackChanges = document.getElementById("trackChangesCheckbox").checked;
     const lineDiff = document.getElementById("lineDiffCheckbox").checked;
     const selectedModel = document.getElementById("modelSelect").value;
 
     config = {
-        ollamaUrl: ollamaUrl || process.env.DEFAULT_OLLAMA_URL || '/ollama',
         apiKey: apiKey,
         selectedModel: selectedModel || config.selectedModel,
         trackChangesEnabled: trackChanges,
@@ -141,7 +138,6 @@ function saveSettings() {
 }
 
 function updateUIFromConfig() {
-    document.getElementById("ollamaUrl").value = config.ollamaUrl;
     document.getElementById("apiKey").value = config.apiKey;
     document.getElementById("trackChangesCheckbox").checked = config.trackChangesEnabled;
     document.getElementById("lineDiffCheckbox").checked = config.lineDiffEnabled;
@@ -324,39 +320,39 @@ async function testConnection() {
     const statusText = document.getElementById("statusText");
 
     indicator.className = "status-indicator";
+
+    if (!config.apiKey) {
+        indicator.classList.add("error");
+        statusText.textContent = "No API Key";
+        populateModels([]); // Show default models
+        return;
+    }
+
     statusText.textContent = "Connecting...";
 
     try {
-        let url = config.ollamaUrl;
-        if (!url.endsWith('/')) url += '/';
-        url += 'api/tags';
-
-        const response = await fetch(url, {
+        const response = await fetch('https://api.openai.com/v1/models', {
             method: 'GET',
             headers: {
-                'Accept': 'application/json',
-                ...(config.apiKey ? { 'Authorization': `Bearer ${config.apiKey}` } : {})
+                'Authorization': `Bearer ${config.apiKey}`
             }
         });
 
         if (response.ok) {
             const data = await response.json();
-            const models = data.models || [];
-
             indicator.classList.add("connected");
             statusText.textContent = "Connected";
-            addLog(`Connected to Ollama! Found ${models.length} models.`, "success");
-
-            // Populate model dropdown
-            populateModels(models);
+            addLog(`Connected to OpenAI! Found ${data.data.length} models.`, "success");
+            populateModels(data.data);
+        } else if (response.status === 401) {
+            throw new Error('Invalid API key');
         } else {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            throw new Error(`HTTP ${response.status}`);
         }
     } catch (error) {
         indicator.classList.add("error");
         statusText.textContent = "Connection Error";
         addLog(`Connection failed: ${error.message}`, "error");
-        console.error("Connection error:", error);
     }
 }
 
@@ -364,26 +360,40 @@ function populateModels(models) {
     const select = document.getElementById("modelSelect");
     select.innerHTML = '';
 
-    if (models.length === 0) {
-        select.innerHTML = '<option value="">No models available</option>';
+    // Filter to GPT models only and sort
+    const gptModels = models
+        .filter(m => m.id && m.id.startsWith('gpt-'))
+        .map(m => m.id)
+        .sort()
+        .reverse(); // Newest first
+
+    // If no models or no GPT models, show defaults
+    if (gptModels.length === 0) {
+        ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo'].forEach(modelId => {
+            const option = document.createElement('option');
+            option.value = modelId;
+            option.textContent = modelId;
+            if (modelId === config.selectedModel) {
+                option.selected = true;
+            }
+            select.appendChild(option);
+        });
         return;
     }
 
-    models.forEach(model => {
+    gptModels.forEach(modelId => {
         const option = document.createElement('option');
-        option.value = model.name;
-        option.textContent = model.name;
-        if (model.name === config.selectedModel) {
+        option.value = modelId;
+        option.textContent = modelId;
+        if (modelId === config.selectedModel) {
             option.selected = true;
         }
         select.appendChild(option);
     });
 
-    // If selected model not in list, select first or default to gpt-oss:20b
-    const modelNames = models.map(m => m.name);
-    if (!modelNames.includes(config.selectedModel)) {
-        const gptOss = modelNames.find(n => n.includes('gpt-oss:20b'));
-        config.selectedModel = gptOss || modelNames[0];
+    // Ensure selected model is valid
+    if (!gptModels.includes(config.selectedModel)) {
+        config.selectedModel = gptModels.find(m => m.includes('gpt-4o')) || gptModels[0];
         select.value = config.selectedModel;
     }
 }
@@ -395,44 +405,37 @@ function populateModels(models) {
 async function sendPromptToLLM(prompt, selection) {
     const fullPrompt = prompt.replace(/{selection}/g, selection);
 
-    let url = config.ollamaUrl;
-    if (!url.endsWith('/')) url += '/';
-    url += 'api/generate';
+    addLog(`Sending to OpenAI (model: ${config.selectedModel})...`, "info");
 
-    addLog(`Sending to LLM (model: ${config.selectedModel})...`, "info");
-
-    return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', url, true);
-        xhr.setRequestHeader('Content-Type', 'application/json');
-
-        if (config.apiKey) {
-            xhr.setRequestHeader('Authorization', `Bearer ${config.apiKey}`);
-        }
-
-        xhr.onload = function () {
-            if (xhr.status >= 200 && xhr.status < 300) {
-                try {
-                    const data = JSON.parse(xhr.responseText);
-                    resolve(data.response);
-                } catch (e) {
-                    reject(new Error(`Parse error: ${e.message}`));
-                }
-            } else {
-                reject(new Error(`HTTP ${xhr.status}: ${xhr.statusText}`));
-            }
-        };
-
-        xhr.onerror = () => reject(new Error('Network error'));
-        xhr.ontimeout = () => reject(new Error('Request timeout'));
-        xhr.timeout = 60000; // 60 seconds
-
-        xhr.send(JSON.stringify({
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${config.apiKey}`
+        },
+        body: JSON.stringify({
             model: config.selectedModel,
-            prompt: fullPrompt,
-            stream: false
-        }));
+            messages: [
+                {
+                    role: 'system',
+                    content: 'You are a legal contract editor. Return ONLY the revised text with no explanations, commentary, preamble, or introductory phrases. Do not include phrases like "Here is the revised text" or similar.'
+                },
+                {
+                    role: 'user',
+                    content: fullPrompt
+                }
+            ],
+            temperature: 0.3
+        })
     });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error?.message || `OpenAI API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.choices[0].message.content.trim();
 }
 
 async function handleReviewSelection() {
@@ -443,7 +446,12 @@ async function handleReviewSelection() {
 
     const promptText = document.getElementById("promptTextarea").value.trim();
     if (!promptText) {
-        addLog("Please enter a prompt", "warning");
+        showError("Please enter a prompt");
+        return;
+    }
+
+    if (!config.apiKey) {
+        showError("Please enter your OpenAI API key in Settings.");
         return;
     }
 

@@ -11,7 +11,7 @@ Transform word-ai-redliner into a production-ready Word add-in that rewrites leg
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
 - [x] **Phase 1: Fork & Foundation** - Working fork with defensive infrastructure
-- [ ] **Phase 2: OpenAI Integration** - Replace Ollama with OpenAI API
+- [x] **Phase 2: OpenAI Integration** - Replace Ollama with OpenAI API
 - [ ] **Phase 3: Word-Level Diff & Output** - Apply changes as native tracked changes
 - [ ] **Phase 4: UX Refinement** - Production-ready experience
 
@@ -45,8 +45,8 @@ Plans:
 **Plans**: TBD
 
 Plans:
-- [ ] 02-01: Replace sendPromptToLLM with OpenAI integration
-- [ ] 02-02: Update config and remove Ollama dependencies
+- [x] 02-01: Replace sendPromptToLLM with OpenAI integration
+- [x] 02-02: Update config and remove Ollama dependencies
 
 ### Phase 3: Word-Level Diff & Output
 **Goal**: Apply AI rewrites as native Word tracked changes with word-level precision
@@ -87,7 +87,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Fork & Foundation | 2/2 | Complete | 2026-01-23 |
-| 2. OpenAI Integration | 0/2 | Not started | - |
+| 2. OpenAI Integration | 2/2 | Complete | 2026-01-23 |
 | 3. Word-Level Diff & Output | 0/2 | Not started | - |
 | 4. UX Refinement | 0/2 | Not started | - |
 
