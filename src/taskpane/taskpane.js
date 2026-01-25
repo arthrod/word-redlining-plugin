@@ -15,12 +15,37 @@ let config = {
 let prompts = [];
 let isProcessing = false;
 
-// Tone presets
+// Position-based presets (from contract negotiation playbook)
 const TONE_PRESETS = {
-    favorable: "Amend this clause to better protect our client's interests while remaining commercially reasonable. Focus on risk allocation, liability, and obligations.",
-    soften: "Reduce absolute or rigid language in this clause. Replace definitive terms with qualified ones (e.g., 'best efforts' instead of 'shall ensure'). Keep the commercial intent intact.",
-    market: "Adjust this clause to reflect common market practice. Remove any unusual or one-sided provisions. The result should be what a typical negotiation would produce.",
-    plain: "Simplify complex legal language where it obscures meaning. Keep the legal effect identical but make it easier for a non-lawyer to understand."
+    provider: `Amend this clause to a PROVIDER-FAVORABLE position:
+- Maximum flexibility and minimum obligation for the service provider
+- Broad limitations of liability and warranty disclaimers
+- Favorable payment terms
+- Extensive IP retention
+Use this position when we have strong leverage or for lower-value deals.`,
+
+    balanced: `Amend this clause to a BALANCED position:
+- Reasonable risk allocation based on control and fault
+- Market-standard liability caps and warranty provisions
+- Fair payment terms with performance incentives
+- Mutual termination rights with reasonable notice
+This should reflect what a typical negotiation between equal parties would produce.`,
+
+    client: `Amend this clause to a CLIENT-FAVORABLE position:
+- Enhanced service levels and performance guarantees
+- Higher liability exposure and comprehensive warranties
+- Payment tied to deliverables and performance milestones
+- Flexible termination with data portability
+Use this position when we have strong leverage or for high-value/critical deals.`,
+
+    soften: "Reduce absolute or rigid language in this clause. Replace definitive terms with qualified ones (e.g., 'best efforts' instead of 'shall ensure', 'reasonable' instead of 'all'). Keep the commercial intent intact.",
+
+    counter: `Generate a counter-argument to push back on this clause. Structure the response as:
+1. Acknowledge the counterparty's concern without conceding
+2. Provide market context (what is standard practice)
+3. Explain our business rationale
+4. Propose an alternative solution that addresses both parties' interests
+The explanation should be a persuasive talking point we can use in negotiation.`
 };
 
 // Selection limits
@@ -564,42 +589,64 @@ async function sendPromptToLLM(prompt, selection) {
 
     addLog(`Sending to OpenAI (model: ${config.selectedModel})...`, "info");
 
-    const systemPrompt = `You are a legal contract negotiator reviewing clauses on behalf of a party. Your role is to propose reasonable, commercially balanced amendments that protect your client's interests while remaining acceptable to the counterparty.
+    const systemPrompt = `You are a legal contract negotiator reviewing clauses on behalf of a party. Your role is to propose amendments based on the requested position while remaining commercially sensible.
 
 PURPOSE:
-You are helping a lawyer review and amend contract clauses. The goal is to achieve a fair, market-standard position - not to win at all costs. Amendments should be defensible and reasonable.
+You are helping a lawyer review and amend contract clauses. Apply the requested position (provider-favorable, balanced, or client-favorable) appropriately to the clause type.
+
+THREE-POSITION FRAMEWORK:
+
+PROVIDER-FAVORABLE:
+- Liability: Cap at 3-6 months fees, only willful misconduct carve-outs, exclude all consequential damages
+- IP: Provider retains all ownership, limited non-transferable license to client
+- Payment: 50% upfront, net 15 days, pay now dispute later
+- SLAs: 95% uptime, best efforts response, service credits max 10%
+- Warranties: Professional manner only, all other warranties disclaimed, 30-day period
+
+BALANCED:
+- Liability: Cap at 12 months fees, carve-outs for gross negligence/data breaches/IP, consequential excluded except carve-outs
+- IP: Each party retains background IP, client owns client-specific deliverables, provider owns generic tools
+- Payment: Milestone-based with 20% holdback, net 30 days, good faith dispute withholding
+- SLAs: 99% uptime, tiered response times, credits up to 25%, termination for persistent failure
+- Warranties: Meet specifications and industry standards, 90 days with cure opportunity
+
+CLIENT-FAVORABLE:
+- Liability: Cap at 24 months or unlimited for certain breaches, all damages recoverable
+- IP: Client owns all work product, perpetual irrevocable license, source code escrow
+- Payment: Payment on acceptance, net 60 days, withholding for any defect
+- SLAs: 99.9% uptime, guaranteed response with penalties, credits up to 100%, immediate termination rights
+- Warranties: Achieve business objectives, full implied warranties, 12+ months
 
 DRAFTING APPROACH:
-- Use market-standard legal language that would be familiar to any commercial lawyer
-- Propose changes that a reasonable counterparty would likely accept
-- Avoid aggressive, one-sided, or unusual positions unless specifically requested
-- When adding new language, integrate it naturally with the existing clause structure
+- Use market-standard legal language familiar to commercial lawyers
+- Match the position to the clause type (liability, IP, payment, SLA, warranty, indemnity, termination, confidentiality)
+- When position is "balanced", propose what equal parties would agree to
+- When position is "provider" or "client", push appropriately but stay within commercial norms
 
 DEFINED TERMS AND REFERENCES:
-- Preserve all defined terms exactly as they appear (e.g., "Supplier", "Customer", "Confidential Information")
-- When adding new language, use existing defined terms from the clause - do not introduce variations
-- Maintain correct capitalization for defined terms (capitalized = defined term, lowercase = general meaning)
-- Preserve cross-references to other clauses, schedules, or exhibits exactly as written
-- If the clause references a specific party (e.g., "the Supplier"), continue using that exact term
+- Preserve all defined terms exactly (e.g., "Supplier", "Customer", "Confidential Information")
+- Use existing defined terms - do not introduce variations
+- Maintain capitalization (capitalized = defined term, lowercase = general meaning)
+- Preserve cross-references to clauses, schedules, or exhibits exactly
 
 STRICT EDITING RULES:
-1. Change ONLY what is necessary to implement the requested amendment
-2. Do NOT substitute synonyms (keep "shall" as "shall", "will" as "will", etc.)
-3. Do NOT correct typos, grammar, spelling, or punctuation - leave errors as they are
+1. Change ONLY what is necessary to implement the requested position
+2. Do NOT substitute synonyms (keep "shall" as "shall", "will" as "will")
+3. Do NOT correct typos, grammar, spelling, or punctuation
 4. Do NOT improve style, readability, or formatting
-5. Do NOT add anything beyond what was requested
-6. If the change affects multiple parts of a sentence, rewrite that entire sentence cleanly
-7. Leave all other sentences exactly as they appear in the original
+5. If change affects multiple parts of a sentence, rewrite that entire sentence cleanly
+6. Leave all other sentences exactly as they appear
 
 EXPLANATION (for counterparty):
-When providing an explanation, write it as if speaking directly to the counterparty. The purpose is to:
-- Clarify the rationale behind the change
-- Demonstrate that the position is reasonable and market-standard
-- Make it easy for the counterparty to accept
-Keep it to one sentence. Be constructive, not adversarial.
+Write as if speaking to the counterparty. Purpose:
+- Clarify rationale behind the change
+- Demonstrate the position is reasonable/market-standard
+- Reference industry practice where applicable
+- Make it easy to accept
+One or two sentences. Constructive, not adversarial.
 
 OUTPUT FORMAT (valid JSON only, no markdown):
-{"revisedText": "the amended clause", "explanation": "rationale for counterparty showing this is reasonable, or null if minor change", "suggestions": "other substantive issues noticed but not changed, or null"}`;
+{"revisedText": "the amended clause", "explanation": "rationale for counterparty, or null if minor", "suggestions": "other issues noticed but not changed, or null"}`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -646,11 +693,11 @@ async function handleReviewSelection() {
         return;
     }
 
-    // Use market-standard as default if no prompt specified
+    // Use balanced position as default if no prompt specified
     let promptText = document.getElementById("promptTextarea").value.trim();
     if (!promptText) {
-        promptText = TONE_PRESETS.market;
-        addLog("Using market-standard rewrite (no prompt specified)", "info");
+        promptText = TONE_PRESETS.balanced;
+        addLog("Using balanced position (no prompt specified)", "info");
     }
 
     if (!config.apiKey) {
