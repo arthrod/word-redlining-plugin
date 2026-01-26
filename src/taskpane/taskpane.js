@@ -135,7 +135,6 @@ function initialize() {
     };
 
     // Ask section
-    document.getElementById("askToggle").onclick = toggleAskSection;
     document.getElementById("askBtn").onclick = handleAskQuestion;
     document.getElementById("askQuestion").onkeydown = (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -202,13 +201,6 @@ function updateUIFromConfig() {
 function toggleSettings() {
     const content = document.getElementById("settingsContent");
     const header = document.getElementById("settingsToggle");
-    content.classList.toggle("active");
-    header.classList.toggle("active");
-}
-
-function toggleAskSection() {
-    const content = document.getElementById("askContent");
-    const header = document.getElementById("askToggle");
     content.classList.toggle("active");
     header.classList.toggle("active");
 }

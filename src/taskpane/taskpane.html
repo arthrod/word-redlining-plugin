@@ -75,20 +75,15 @@
 
         <!-- Ask Section -->
         <section class="ask-section">
-            <div class="collapsible-header" id="askToggle">
-                <span>Ask about document</span>
-                <span class="toggle-icon">▼</span>
+            <div class="form-group">
+                <label for="askQuestion">Ask about document:</label>
+                <textarea id="askQuestion" class="form-control" rows="2"
+                    placeholder="Ask a question about the selected text or document..."></textarea>
             </div>
-            <div class="collapsible-content" id="askContent">
-                <div class="form-group">
-                    <textarea id="askQuestion" class="form-control" rows="2"
-                        placeholder="Ask a question about the selected text or document..."></textarea>
-                </div>
-                <button id="askBtn" class="btn btn-secondary full-width">
-                    Ask
-                </button>
-                <div id="askAnswer" class="ask-answer" style="display: none;"></div>
-            </div>
+            <button id="askBtn" class="btn btn-secondary full-width">
+                Ask
+            </button>
+            <div id="askAnswer" class="ask-answer" style="display: none;"></div>
         </section>
 
         <!-- Settings Section -->
