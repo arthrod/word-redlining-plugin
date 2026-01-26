@@ -121,9 +121,9 @@ function initialize() {
     document.getElementById("savePromptConfirmBtn").onclick = handleSavePrompt;
     document.getElementById("savePromptCancelBtn").onclick = hideSavePromptModal;
 
-    // Preset button handlers
-    document.querySelectorAll('.btn-preset').forEach(btn => {
-        btn.onclick = () => handlePresetClick(btn.dataset.preset);
+    // Preset chip handlers
+    document.querySelectorAll('.chip').forEach(chip => {
+        chip.onclick = () => handlePresetClick(chip.dataset.preset, chip);
     });
 
     // Submit on Enter (Shift+Enter for newline)
@@ -199,10 +199,10 @@ function updateUIFromConfig() {
 }
 
 function toggleSettings() {
-    const content = document.getElementById("settingsContent");
-    const header = document.getElementById("settingsToggle");
-    content.classList.toggle("active");
-    header.classList.toggle("active");
+    const panel = document.getElementById("settingsContent");
+    const toggle = document.getElementById("settingsToggle");
+    panel.classList.toggle("active");
+    toggle.classList.toggle("active");
 }
 
 /**
@@ -382,11 +382,14 @@ async function handleAskQuestion() {
     }
 }
 
-function handlePresetClick(presetKey) {
+function handlePresetClick(presetKey, clickedChip) {
     const preset = TONE_PRESETS[presetKey];
     if (preset) {
         document.getElementById('promptTextarea').value = preset;
-        addLog(`Loaded preset: ${presetKey}`, "info");
+        // Update active state on chips
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        if (clickedChip) clickedChip.classList.add('active');
+        addLog(`Position: ${presetKey}`, "info");
     }
 }
 
@@ -853,9 +856,10 @@ async function handleReviewSelection() {
 
         addLog("✅ Changes applied successfully", "success");
 
-        // Clear the prompt field after successful application
+        // Clear the prompt field and reset chip selection after successful application
         document.getElementById("promptTextarea").value = '';
         document.getElementById("promptSelect").value = '';
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
 
     } catch (error) {
         showError(error.message);
