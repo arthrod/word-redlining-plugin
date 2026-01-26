@@ -637,7 +637,39 @@ section {
     border-radius: var(--border-radius-sm);
     font-size: var(--font-size-sm);
     line-height: 1.6;
-    white-space: pre-wrap;
-    max-height: 200px;
+    max-height: 300px;
     overflow-y: auto;
+}
+
+.ask-answer p {
+    margin: 0 0 var(--spacing-sm) 0;
+}
+
+.ask-answer p:last-child {
+    margin-bottom: 0;
+}
+
+.ask-answer h4 {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    margin: var(--spacing-md) 0 var(--spacing-xs) 0;
+    color: var(--primary-text);
+}
+
+.ask-answer h4:first-child {
+    margin-top: 0;
+}
+
+.ask-answer ul, .ask-answer ol {
+    margin: var(--spacing-xs) 0 var(--spacing-sm) 0;
+    padding-left: var(--spacing-lg);
+}
+
+.ask-answer li {
+    margin-bottom: var(--spacing-xs);
+}
+
+.ask-answer strong {
+    font-weight: 600;
+    color: var(--primary-text);
 }

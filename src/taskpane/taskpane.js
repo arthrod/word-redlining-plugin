@@ -205,6 +205,78 @@ function toggleSettings() {
     header.classList.toggle("active");
 }
 
+/**
+ * Format plain text response into styled HTML
+ * Handles headers, bullet points, numbered lists, and paragraphs
+ */
+function formatAnswerText(text) {
+    // Escape HTML to prevent XSS
+    const escapeHtml = (str) => str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const escaped = escapeHtml(text);
+    const lines = escaped.split('\n');
+    let html = '';
+    let inList = false;
+    let listType = null;
+
+    for (let i = 0; i < lines.length; i++) {
+        let line = lines[i].trim();
+        if (!line) {
+            if (inList) {
+                html += listType === 'ul' ? '</ul>' : '</ol>';
+                inList = false;
+                listType = null;
+            }
+            continue;
+        }
+
+        // Check for headers (## or **)
+        if (line.startsWith('## ')) {
+            if (inList) { html += listType === 'ul' ? '</ul>' : '</ol>'; inList = false; }
+            html += `<h4>${line.substring(3)}</h4>`;
+        } else if (line.startsWith('**') && line.endsWith('**')) {
+            if (inList) { html += listType === 'ul' ? '</ul>' : '</ol>'; inList = false; }
+            html += `<h4>${line.substring(2, line.length - 2)}</h4>`;
+        }
+        // Check for bullet points
+        else if (line.startsWith('- ') || line.startsWith('* ')) {
+            if (!inList || listType !== 'ul') {
+                if (inList) html += '</ol>';
+                html += '<ul>';
+                inList = true;
+                listType = 'ul';
+            }
+            html += `<li>${line.substring(2)}</li>`;
+        }
+        // Check for numbered lists
+        else if (/^\d+\.\s/.test(line)) {
+            if (!inList || listType !== 'ol') {
+                if (inList) html += '</ul>';
+                html += '<ol>';
+                inList = true;
+                listType = 'ol';
+            }
+            html += `<li>${line.replace(/^\d+\.\s/, '')}</li>`;
+        }
+        // Regular paragraph
+        else {
+            if (inList) { html += listType === 'ul' ? '</ul>' : '</ol>'; inList = false; }
+            // Handle inline bold
+            line = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            html += `<p>${line}</p>`;
+        }
+    }
+
+    if (inList) {
+        html += listType === 'ul' ? '</ul>' : '</ol>';
+    }
+
+    return html || '<p>No response</p>';
+}
+
 async function handleAskQuestion() {
     if (isProcessing) {
         addLog("Already processing a request", "warning");
@@ -294,7 +366,7 @@ async function handleAskQuestion() {
         const data = await response.json();
         const answer = data.choices[0].message.content.trim();
 
-        answerDiv.textContent = answer;
+        answerDiv.innerHTML = formatAnswerText(answer);
         answerDiv.style.display = "block";
         addLog("Answer received", "success");
 
