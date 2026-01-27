@@ -1237,7 +1237,6 @@ async function handleReviewSelection() {
 function showRedraftPreview() {
     const previewDiv = document.getElementById("redraftPreview");
     document.getElementById("redraftText").value = redraftCurrentText;
-    document.getElementById("redraftExplanation").textContent = redraftExplanation || '';
     document.getElementById("refinePrompt").value = '';
     previewDiv.style.display = "block";
 }
