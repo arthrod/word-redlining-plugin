@@ -38,16 +38,16 @@
                     <span class="card-title">Redraft Selection</span>
                     <label class="inline-checkbox">
                         <input type="checkbox" id="addCommentCheckbox">
-                        <span>Add comment</span>
+                        <span>Add explanatory comment</span>
                     </label>
                 </div>
 
                 <div class="preset-row">
-                    <button class="chip" data-preset="provider">Provider</button>
+                    <button class="chip" data-preset="supplier">Supplier</button>
                     <button class="chip" data-preset="balanced">Balanced</button>
-                    <button class="chip" data-preset="client">Client</button>
+                    <button class="chip" data-preset="customer">Customer</button>
+                    <button class="chip" data-preset="market">Market</button>
                     <button class="chip" data-preset="soften">Soften</button>
-                    <button class="chip" data-preset="counter">Counter</button>
                 </div>
 
                 <textarea id="promptTextarea" class="input-field" rows="3"
@@ -56,6 +56,28 @@
                 <button id="reviewBtn" class="btn-action">
                     Redraft
                 </button>
+
+                <!-- Redraft Preview (for iterative refinement) -->
+                <div id="redraftPreview" class="redraft-preview" style="display: none;">
+                    <div class="preview-header">
+                        <span class="preview-title">Proposed Redraft</span>
+                        <button id="discardRedraftBtn" class="btn-link">Discard</button>
+                    </div>
+                    <textarea id="redraftText" class="preview-text editable" rows="6"></textarea>
+                    <div id="redraftExplanation" class="preview-rationale"></div>
+
+                    <div class="refine-section">
+                        <textarea id="refinePrompt" class="input-field" rows="2"
+                            placeholder="Refine: e.g., 'make the cap stricter' or 'soften the language'..."></textarea>
+                        <button id="refineBtn" class="btn-action btn-secondary">
+                            Refine
+                        </button>
+                    </div>
+
+                    <button id="applyRedraftBtn" class="btn-action">
+                        Apply Changes
+                    </button>
+                </div>
             </section>
 
             <!-- Add Clause Card -->

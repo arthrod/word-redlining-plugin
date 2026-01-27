@@ -699,6 +699,19 @@ textarea.input-field {
     white-space: pre-wrap;
 }
 
+textarea.preview-text.editable {
+    width: 100%;
+    min-height: 100px;
+    resize: vertical;
+    border: 1px solid var(--border);
+    font-family: inherit;
+}
+
+textarea.preview-text.editable:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
 .preview-rationale {
     font-size: 11px;
     color: var(--text-secondary);
@@ -795,4 +808,27 @@ textarea.input-field {
 
 .chat-message-content li {
     margin-bottom: 4px;
+}
+
+/* Redraft Preview */
+.redraft-preview {
+    margin-top: 12px;
+    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+}
+
+.refine-section {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.refine-section .input-field {
+    margin-bottom: 0;
+}
+
+.refine-section .btn-action {
+    margin-top: 8px;
 }

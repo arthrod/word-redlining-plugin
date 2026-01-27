@@ -17,10 +17,17 @@ let isProcessing = false;
 let chatHistory = []; // Conversation history for Ask feature
 let chatDocumentContext = null; // Cached document context for chat
 
+// Redraft state for iterative refinement
+let redraftHistory = []; // Conversation history for redraft refinement
+let redraftOriginalText = null; // Original selected text
+let redraftCurrentText = null; // Current proposed revision
+let redraftExplanation = null; // Current explanation
+let redraftDocumentContext = null; // Full document context for redrafting
+
 // Position-based presets (from contract negotiation playbook)
 const TONE_PRESETS = {
-    provider: `Amend this clause to a PROVIDER-FAVORABLE position:
-- Maximum flexibility and minimum obligation for the service provider
+    supplier: `Amend this clause to a SUPPLIER-FAVORABLE position:
+- Maximum flexibility and minimum obligation for the supplier/service provider
 - Broad limitations of liability and warranty disclaimers
 - Favorable payment terms
 - Extensive IP retention
@@ -33,21 +40,21 @@ Use this position when we have strong leverage or for lower-value deals.`,
 - Mutual termination rights with reasonable notice
 This should reflect what a typical negotiation between equal parties would produce.`,
 
-    client: `Amend this clause to a CLIENT-FAVORABLE position:
+    customer: `Amend this clause to a CUSTOMER-FAVORABLE position:
 - Enhanced service levels and performance guarantees
 - Higher liability exposure and comprehensive warranties
 - Payment tied to deliverables and performance milestones
 - Flexible termination with data portability
 Use this position when we have strong leverage or for high-value/critical deals.`,
 
-    soften: "Reduce absolute or rigid language in this clause. Replace definitive terms with qualified ones (e.g., 'best efforts' instead of 'shall ensure', 'reasonable' instead of 'all'). Keep the commercial intent intact.",
+    market: `Amend this clause to reflect MARKET STANDARD position:
+- What would be typical in a comparable transaction in this industry
+- Neither party gets unusual advantages
+- Standard risk allocation for this type of clause
+- Language that most counterparties would accept without significant pushback
+Reference what is commonly seen in similar agreements.`,
 
-    counter: `Generate a counter-argument to push back on this clause. Structure the response as:
-1. Acknowledge the counterparty's concern without conceding
-2. Provide market context (what is standard practice)
-3. Explain our business rationale
-4. Propose an alternative solution that addresses both parties' interests
-The explanation should be a persuasive talking point we can use in negotiation.`
+    soften: "Reduce absolute or rigid language in this clause. Replace definitive terms with qualified ones (e.g., 'best efforts' instead of 'shall ensure', 'reasonable' instead of 'all'). Keep the commercial intent intact."
 };
 
 // Selection limits
@@ -110,10 +117,21 @@ function initialize() {
 
     // Setup event listeners
     document.getElementById("reviewBtn").onclick = handleReviewSelection;
+    document.getElementById("refineBtn").onclick = handleRefineRedraft;
+    document.getElementById("applyRedraftBtn").onclick = handleApplyRedraft;
+    document.getElementById("discardRedraftBtn").onclick = handleDiscardRedraft;
     document.getElementById("saveSettingsBtn").onclick = saveSettings;
     document.getElementById("clearLogsBtn").onclick = clearLogs;
     document.getElementById("settingsToggle").onclick = toggleSettings;
     document.getElementById("runVerificationBtn").onclick = runVerification;
+
+    // Refine prompt Enter key
+    document.getElementById("refinePrompt").onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleRefineRedraft();
+        }
+    };
 
     // Preset chip handlers
     document.querySelectorAll('.chip').forEach(chip => {
@@ -968,24 +986,73 @@ function populateModels(models) {
 // LLM INTEGRATION
 // ============================================================================
 
-async function sendPromptToLLM(prompt, selection) {
+async function sendPromptToLLM(prompt, selection, documentContext = null) {
     // If prompt contains {selection}, replace it; otherwise append the selection
     let fullPrompt;
     if (prompt.includes('{selection}')) {
         fullPrompt = prompt.replace(/{selection}/g, selection);
     } else {
-        fullPrompt = `${prompt}\n\nText to revise:\n${selection}`;
+        fullPrompt = `${prompt}\n\nCLAUSE TO REVISE:\n${selection}`;
     }
 
     addLog(`Sending to OpenAI (model: ${config.selectedModel})...`, "info");
 
-    const systemPrompt = `You are an experienced commercial contract lawyer drafting amendments. You do not passively follow instructions - you translate them into proper legal drafting that would appear in a real technology services agreement.
+    // Build document context section if available
+    let documentContextSection = '';
+    if (documentContext) {
+        // Truncate if too long, but prioritize definitions section
+        const maxContextLength = 12000;
+        let contextToUse = documentContext;
+        if (contextToUse.length > maxContextLength) {
+            contextToUse = contextToUse.substring(0, maxContextLength) + "\n...[document truncated]...";
+        }
+        documentContextSection = `
+
+FULL AGREEMENT CONTEXT:
+The clause you are revising is part of a larger agreement. Use this context to:
+- Identify and use defined terms correctly (capitalized terms like "Agreement", "Services", "Confidential Information", party names)
+- Understand the clause structure and numbering scheme
+- Add cross-references to related clauses where appropriate (e.g., "subject to Clause X", "as defined in Clause Y")
+- Maintain consistency with the agreement's drafting style and tone
+
+AGREEMENT TEXT:
+${contextToUse}
+
+---
+END OF AGREEMENT CONTEXT
+---`;
+    }
+
+    const systemPrompt = `You are an experienced commercial contract lawyer drafting amendments. You do not passively follow instructions - you translate them into proper legal drafting that would appear in a real commercial agreement.
+${documentContextSection}
 
 YOUR ROLE:
 When the user gives an instruction (even a vague one like "make this better" or "add a cap"), you must:
 1. Understand the commercial intent behind the instruction
-2. Draft the amendment as it would actually appear in a professional contract
-3. Use proper legal conventions, structure, and language for this type of clause
+2. Review the full agreement context to identify relevant defined terms, related clauses, and cross-reference opportunities
+3. Draft the amendment as it would actually appear in a professional contract
+4. Use proper legal conventions, structure, and language for this type of clause
+
+LEVERAGING DOCUMENT CONTEXT:
+- DEFINED TERMS: Identify all defined terms from the agreement (capitalized terms) and use them consistently. Never introduce new variations.
+- CROSS-REFERENCES: Where appropriate, add references to related clauses (e.g., "Notwithstanding Clause 8.1", "subject to the limitations in Clause 12", "as defined in Clause 1.1")
+- PARTY NAMES: Use the exact party names/defined terms from the agreement (e.g., "Supplier", "Customer", "Provider", "Client")
+- STRUCTURE: Match the numbering style and clause structure of the existing agreement
+- RELATED PROVISIONS: Consider how your revision interacts with other clauses (indemnities, limitations, termination, etc.)
+
+FORMATTING CONVENTIONS - CRITICAL:
+You MUST match the exact formatting conventions used in the agreement:
+- NUMBERING: Match the numbering scheme exactly (e.g., "8.1", "8.1.1", "(a)", "(i)", "Article 8")
+- PUNCTUATION: Match semicolons vs periods at end of list items, use of colons before lists
+- LIST STYLE: Match whether lists use "(a), (b), (c)" or "(i), (ii), (iii)" or "a., b., c." or bullets
+- CAPITALIZATION: Match patterns (e.g., "shall" vs "Shall", "agreement" vs "Agreement" when not a defined term)
+- SENTENCE STRUCTURE: Match whether clauses use "shall" or "will" or "must" for obligations
+- INDENTATION: Preserve indentation patterns for sub-clauses
+- CONJUNCTIONS: Match "and/or" usage, Oxford comma patterns
+- SPACING: Match spacing conventions (e.g., spaces around slashes, em-dashes)
+- DEFINED TERM STYLE: Match how new terms are introduced (e.g., "(the "Term")" vs "("Term")" vs "(hereinafter "Term")")
+
+If the agreement uses "8.1(a)" style, do NOT use "8.1.1" style. If it uses semicolons after list items, do NOT use periods.
 
 YOU KNOW WHAT GOOD CLAUSES LOOK LIKE:
 - Liability caps: "The total aggregate liability of [Party] under this Agreement shall not exceed [X] times the fees paid or payable in the [12] months preceding the claim."
@@ -1022,13 +1089,7 @@ DRAFTING APPROACH:
 - If user says "add a liability cap", draft a complete, proper liability cap clause
 - If user says "soften this", know what softening language looks like ("reasonable efforts", "material breach", qualifiers)
 - If user says "make more favorable", know what levers to pull for this clause type
-- Match the drafting style and formality of the original clause
-
-DEFINED TERMS AND REFERENCES:
-- Preserve all defined terms exactly (e.g., "Supplier", "Customer", "Confidential Information")
-- Use existing defined terms - do not introduce variations
-- Maintain capitalization (capitalized = defined term, lowercase = general meaning)
-- Preserve cross-references to clauses, schedules, or exhibits exactly
+- Match the drafting style and formality of the original clause and agreement
 
 EDITING RULES:
 1. Draft proper legal language - do not just insert the user's words verbatim
@@ -1115,86 +1176,273 @@ async function handleReviewSelection() {
         btn.classList.add("loading");
         btn.disabled = true;
 
-        // 1. Get Selection
-        clearError(); // Clear any previous errors
+        // 1. Get Selection and Full Document Context
+        clearError();
         let selectionText = "";
+        let fullDocumentText = "";
         await Word.run(async (context) => {
             const selection = context.document.getSelection();
+            const body = context.document.body;
             selection.load("text");
+            body.load("text");
             await context.sync();
 
             if (!selection.text || !selection.text.trim()) {
                 throw new Error("Please select some text in the document first.");
             }
 
-            // Validate selection length
             if (selection.text.length > MAX_SELECTION_CHARS) {
                 throw new Error(`Selection is too long (${selection.text.length} chars). Please select a shorter passage (max ~2500 words).`);
             }
 
             selectionText = selection.text;
+            fullDocumentText = body.text;
         });
 
-        addLog(`Processing selection (${selectionText.length} chars)...`, "info");
+        addLog(`Processing selection (${selectionText.length} chars) with document context...`, "info");
 
-        // 2. Call LLM
-        const llmResponse = await sendPromptToLLM(promptText, selectionText);
-        const revisedText = llmResponse.revisedText;
-        const explanation = llmResponse.explanation;
-        const suggestions = llmResponse.suggestions;
+        // Store original text and document context for later use
+        redraftOriginalText = selectionText;
+        redraftDocumentContext = fullDocumentText;
 
-        addLog("✅ LLM Response received", "success");
+        // Initialize redraft history with the instruction
+        redraftHistory = [{ role: 'user', content: promptText }];
 
-        // 3. Apply Diff Logic with Track Changes ON
+        // 2. Call LLM with full document context
+        const llmResponse = await sendPromptToLLM(promptText, selectionText, fullDocumentText);
+        redraftCurrentText = llmResponse.revisedText;
+        redraftExplanation = llmResponse.explanation;
+
+        // Add assistant response to history
+        redraftHistory.push({ role: 'assistant', content: JSON.stringify(llmResponse) });
+
+        addLog("Draft ready for review", "success");
+
+        // Show preview instead of applying immediately
+        showRedraftPreview();
+
+        // Clear the prompt field and reset chips
+        document.getElementById("promptTextarea").value = '';
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+
+    } catch (error) {
+        showError(error.message);
+    } finally {
+        isProcessing = false;
+        btn.classList.remove("loading");
+        btn.disabled = false;
+    }
+}
+
+function showRedraftPreview() {
+    const previewDiv = document.getElementById("redraftPreview");
+    document.getElementById("redraftText").value = redraftCurrentText;
+    document.getElementById("redraftExplanation").textContent = redraftExplanation || '';
+    document.getElementById("refinePrompt").value = '';
+    previewDiv.style.display = "block";
+}
+
+function handleDiscardRedraft() {
+    redraftHistory = [];
+    redraftOriginalText = null;
+    redraftCurrentText = null;
+    redraftExplanation = null;
+    redraftDocumentContext = null;
+    document.getElementById("redraftPreview").style.display = "none";
+    addLog("Redraft discarded", "info");
+}
+
+async function handleRefineRedraft() {
+    if (isProcessing) {
+        addLog("Already processing a request", "warning");
+        return;
+    }
+
+    const refinePrompt = document.getElementById("refinePrompt").value.trim();
+    if (!refinePrompt) {
+        showError("Please enter refinement instructions");
+        return;
+    }
+
+    if (!redraftOriginalText) {
+        showError("No draft to refine");
+        return;
+    }
+
+    // Get current text from textarea (may have been manually edited)
+    const currentDraft = document.getElementById("redraftText").value.trim();
+    if (!currentDraft) {
+        showError("Draft text is empty");
+        return;
+    }
+
+    const btn = document.getElementById("refineBtn");
+
+    try {
+        isProcessing = true;
+        btn.classList.add("loading");
+        btn.disabled = true;
+        clearError();
+
+        // Add refinement request to history
+        redraftHistory.push({ role: 'user', content: refinePrompt });
+
+        addLog("Refining draft...", "info");
+
+        // Call LLM with refinement context (using current edited text and document context)
+        const llmResponse = await sendRefinePromptToLLM(refinePrompt, redraftOriginalText, currentDraft, redraftDocumentContext);
+        redraftCurrentText = llmResponse.revisedText;
+        redraftExplanation = llmResponse.explanation;
+
+        // Add response to history
+        redraftHistory.push({ role: 'assistant', content: JSON.stringify(llmResponse) });
+
+        // Update preview
+        showRedraftPreview();
+        addLog("Draft refined", "success");
+
+    } catch (error) {
+        showError(error.message);
+        // Remove failed refinement from history
+        if (redraftHistory.length > 0 && redraftHistory[redraftHistory.length - 1].role === 'user') {
+            redraftHistory.pop();
+        }
+    } finally {
+        isProcessing = false;
+        btn.classList.remove("loading");
+        btn.disabled = false;
+    }
+}
+
+async function sendRefinePromptToLLM(refinePrompt, originalText, currentDraft, documentContext = null) {
+    // Build document context section if available
+    let documentContextSection = '';
+    if (documentContext) {
+        const maxContextLength = 12000;
+        let contextToUse = documentContext;
+        if (contextToUse.length > maxContextLength) {
+            contextToUse = contextToUse.substring(0, maxContextLength) + "\n...[document truncated]...";
+        }
+        documentContextSection = `
+
+FULL AGREEMENT CONTEXT (for reference - use defined terms, add cross-references where appropriate):
+${contextToUse}
+
+---
+END OF AGREEMENT CONTEXT
+---`;
+    }
+
+    const systemPrompt = `You are refining a contract clause revision. The user will provide feedback on the current draft.
+${documentContextSection}
+
+ORIGINAL CLAUSE:
+${originalText}
+
+CURRENT DRAFT:
+${currentDraft}
+
+Apply the user's refinement request to improve the draft. Maintain proper legal language and the document's style.
+- Use defined terms from the agreement consistently
+- Add cross-references to related clauses where appropriate
+- Match the drafting style of the agreement
+- CRITICAL: Match ALL formatting conventions exactly (numbering scheme, list style, punctuation, capitalization patterns, "shall" vs "will", etc.)
+
+OUTPUT FORMAT (valid JSON only):
+{"revisedText": "the refined clause", "explanation": "what changed and why, or null if minor", "suggestions": null}`;
+
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${config.apiKey}`
+        },
+        body: JSON.stringify({
+            model: config.selectedModel,
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: refinePrompt }
+            ],
+            temperature: 0
+        })
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error?.message || `OpenAI API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const content = data.choices[0].message.content.trim();
+
+    try {
+        return JSON.parse(content);
+    } catch (e) {
+        return { revisedText: content, explanation: null, suggestions: null };
+    }
+}
+
+async function handleApplyRedraft() {
+    if (!redraftOriginalText) {
+        showError("No draft to apply");
+        return;
+    }
+
+    // Get the current text from the editable textarea (may have been manually edited)
+    const finalText = document.getElementById("redraftText").value.trim();
+    if (!finalText) {
+        showError("Draft text is empty");
+        return;
+    }
+
+    const btn = document.getElementById("applyRedraftBtn");
+
+    try {
+        isProcessing = true;
+        btn.classList.add("loading");
+        btn.disabled = true;
+
         addLog("Applying changes...", "info");
 
         await Word.run(async (context) => {
-            // Re-get the selection to ensure we have a valid range
             const selection = context.document.getSelection();
 
-            // Enable Track Changes before applying changes
+            // Enable Track Changes
             if (Word.ChangeTrackingMode) {
                 context.document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
             }
 
             if (config.lineDiffEnabled) {
-                await applySentenceDiffStrategy(context, selection, selectionText, revisedText, addLog);
+                await applySentenceDiffStrategy(context, selection, redraftOriginalText, finalText, addLog);
             } else {
-                await applyTokenMapStrategy(context, selection, selectionText, revisedText, addLog);
+                await applyTokenMapStrategy(context, selection, redraftOriginalText, finalText, addLog);
             }
 
-            // Ensure Track Changes stays ON after applying changes
             if (Word.ChangeTrackingMode) {
                 context.document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
                 await context.sync();
             }
         });
 
-        // Add explanatory comment if checkbox is checked
+        // Add comment if enabled
         const addComment = document.getElementById("addCommentCheckbox").checked;
-        if (addComment && explanation) {
+        if (addComment && redraftExplanation) {
             try {
                 await Word.run(async (context) => {
                     const selection = context.document.getSelection();
-                    selection.insertComment(explanation);
+                    selection.insertComment(redraftExplanation);
                     await context.sync();
                 });
-                addLog("💬 Comment added", "info");
+                addLog("Comment added", "info");
             } catch (commentError) {
                 addLog("Note: Could not add comment", "warning");
             }
         }
 
-        // Display suggestions if any
-        if (suggestions) {
-            addLog(`💡 Suggestions: ${suggestions}`, "info");
-        }
+        addLog("Changes applied successfully", "success");
 
-        addLog("✅ Changes applied successfully", "success");
-
-        // Clear the prompt field and reset chip selection after successful application
-        document.getElementById("promptTextarea").value = '';
-        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        // Clear redraft state
+        handleDiscardRedraft();
 
     } catch (error) {
         showError(error.message);
