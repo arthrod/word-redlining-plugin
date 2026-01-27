@@ -12,8 +12,10 @@ let config = {
     lineDiffEnabled: false
 };
 
-let prompts = [];
+let priorArtExamples = []; // User's prior clause examples for few-shot learning
 let isProcessing = false;
+let chatHistory = []; // Conversation history for Ask feature
+let chatDocumentContext = null; // Cached document context for chat
 
 // Position-based presets (from contract negotiation playbook)
 const TONE_PRESETS = {
@@ -102,9 +104,9 @@ Office.onReady((info) => {
 });
 
 function initialize() {
-    // Load saved settings and prompts
+    // Load saved settings and prior art
     loadSettings();
-    loadPrompts();
+    loadPriorArt();
 
     // Setup event listeners
     document.getElementById("reviewBtn").onclick = handleReviewSelection;
@@ -112,14 +114,6 @@ function initialize() {
     document.getElementById("clearLogsBtn").onclick = clearLogs;
     document.getElementById("settingsToggle").onclick = toggleSettings;
     document.getElementById("runVerificationBtn").onclick = runVerification;
-
-    // Prompt management
-    document.getElementById("promptSelect").onchange = handlePromptSelect;
-    document.getElementById("savePromptBtn").onclick = showSavePromptModal;
-    document.getElementById("deletePromptBtn").onclick = handleDeletePrompt;
-    document.getElementById("resetPromptBtn").onclick = handleResetPrompt;
-    document.getElementById("savePromptConfirmBtn").onclick = handleSavePrompt;
-    document.getElementById("savePromptCancelBtn").onclick = hideSavePromptModal;
 
     // Preset chip handlers
     document.querySelectorAll('.chip').forEach(chip => {
@@ -134,12 +128,38 @@ function initialize() {
         }
     };
 
-    // Ask section
+    // Ask section (with chat history)
     document.getElementById("askBtn").onclick = handleAskQuestion;
+    document.getElementById("clearChatBtn").onclick = clearChatHistory;
     document.getElementById("askQuestion").onkeydown = (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             handleAskQuestion();
+        }
+    };
+
+    // Prior Art section
+    document.getElementById("priorArtToggle").onclick = togglePriorArt;
+    document.getElementById("addPriorArtBtn").onclick = showAddPriorArtModal;
+    document.getElementById("savePriorArtBtn").onclick = handleSavePriorArt;
+    document.getElementById("cancelPriorArtBtn").onclick = hideAddPriorArtModal;
+    document.getElementById("captureSelectionBtn").onclick = captureSelectionForPriorArt;
+    renderPriorArtList();
+
+    // Tab navigation
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.onclick = () => switchTab(btn.dataset.tab);
+    });
+
+    // Add Clause section
+    document.getElementById("addClauseBtn").onclick = handleGenerateClause;
+    document.getElementById("insertClauseBtn").onclick = handleInsertClause;
+    document.getElementById("discardClauseBtn").onclick = handleDiscardClause;
+    document.getElementById("autoPositionCheckbox").onchange = toggleAutoPosition;
+    document.getElementById("newClausePrompt").onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleGenerateClause();
         }
     };
 
@@ -166,6 +186,419 @@ function loadSettings() {
     } catch (e) {
         console.error("Failed to load settings:", e);
     }
+}
+
+function loadPriorArt() {
+    try {
+        const saved = localStorage.getItem('wordAI.priorArt');
+        if (saved) {
+            priorArtExamples = JSON.parse(saved);
+            addLog(`Loaded ${priorArtExamples.length} prior art examples`, "info");
+        }
+    } catch (e) {
+        console.error("Failed to load prior art:", e);
+    }
+}
+
+function savePriorArt() {
+    try {
+        localStorage.setItem('wordAI.priorArt', JSON.stringify(priorArtExamples));
+    } catch (e) {
+        console.error("Failed to save prior art:", e);
+    }
+}
+
+function addPriorArtExample(original, revised, clauseType = '') {
+    priorArtExamples.push({
+        id: Date.now().toString(),
+        original: original.trim(),
+        revised: revised.trim(),
+        clauseType: clauseType.trim(),
+        addedAt: new Date().toISOString()
+    });
+    savePriorArt();
+    renderPriorArtList();
+    addLog(`Added prior art example${clauseType ? ` (${clauseType})` : ''}`, "success");
+}
+
+function deletePriorArtExample(id) {
+    priorArtExamples = priorArtExamples.filter(ex => ex.id !== id);
+    savePriorArt();
+    renderPriorArtList();
+    addLog("Prior art example deleted", "info");
+}
+
+function renderPriorArtList() {
+    const list = document.getElementById('priorArtList');
+    if (!list) return;
+
+    if (priorArtExamples.length === 0) {
+        list.innerHTML = '<p class="empty-state">No examples yet. Add examples from your previous contract work to teach the AI your drafting style.</p>';
+        return;
+    }
+
+    list.innerHTML = priorArtExamples.map(ex => `
+        <div class="prior-art-item" data-id="${ex.id}">
+            <div class="prior-art-header">
+                <span class="prior-art-type">${ex.clauseType || 'General'}</span>
+                <button class="btn-icon delete-prior-art" title="Delete">&times;</button>
+            </div>
+            <div class="prior-art-preview">
+                <strong>Original:</strong> ${ex.original.substring(0, 100)}${ex.original.length > 100 ? '...' : ''}
+            </div>
+        </div>
+    `).join('');
+
+    // Attach delete handlers
+    list.querySelectorAll('.delete-prior-art').forEach(btn => {
+        btn.onclick = (e) => {
+            const id = e.target.closest('.prior-art-item').dataset.id;
+            if (confirm('Delete this example?')) {
+                deletePriorArtExample(id);
+            }
+        };
+    });
+}
+
+function buildPriorArtPromptSection() {
+    if (priorArtExamples.length === 0) return '';
+
+    let section = `\n\nYOUR DRAFTING STYLE (from prior examples):
+Learn from these examples of how you typically revise clauses:\n`;
+
+    priorArtExamples.forEach((ex, i) => {
+        section += `
+Example ${i + 1}${ex.clauseType ? ` (${ex.clauseType})` : ''}:
+ORIGINAL: ${ex.original}
+YOUR REVISION: ${ex.revised}
+`;
+    });
+
+    section += `
+Apply similar drafting patterns, language choices, and level of revision to new clauses.`;
+
+    return section;
+}
+
+function togglePriorArt() {
+    const panel = document.getElementById("priorArtContent");
+    const toggle = document.getElementById("priorArtToggle");
+    panel.classList.toggle("active");
+    toggle.classList.toggle("active");
+}
+
+function showAddPriorArtModal() {
+    document.getElementById('priorArtModal').classList.add('active');
+    document.getElementById('priorArtOriginal').value = '';
+    document.getElementById('priorArtRevised').value = '';
+    document.getElementById('priorArtClauseType').value = '';
+}
+
+function hideAddPriorArtModal() {
+    document.getElementById('priorArtModal').classList.remove('active');
+}
+
+async function captureSelectionForPriorArt() {
+    try {
+        await Word.run(async (context) => {
+            const selection = context.document.getSelection();
+            selection.load("text");
+            await context.sync();
+
+            if (selection.text && selection.text.trim()) {
+                // If original is empty, fill original; otherwise fill revised
+                const originalField = document.getElementById('priorArtOriginal');
+                const revisedField = document.getElementById('priorArtRevised');
+
+                if (!originalField.value.trim()) {
+                    originalField.value = selection.text.trim();
+                    addLog("Captured selection as original text", "info");
+                } else {
+                    revisedField.value = selection.text.trim();
+                    addLog("Captured selection as revised text", "info");
+                }
+            } else {
+                addLog("No text selected in document", "warning");
+            }
+        });
+    } catch (error) {
+        addLog(`Could not capture selection: ${error.message}`, "error");
+    }
+}
+
+function handleSavePriorArt() {
+    const original = document.getElementById('priorArtOriginal').value.trim();
+    const revised = document.getElementById('priorArtRevised').value.trim();
+    const clauseType = document.getElementById('priorArtClauseType').value.trim();
+
+    if (!original) {
+        addLog("Please enter the original clause text", "warning");
+        return;
+    }
+    if (!revised) {
+        addLog("Please enter your revised version", "warning");
+        return;
+    }
+
+    addPriorArtExample(original, revised, clauseType);
+    hideAddPriorArtModal();
+}
+
+// ============================================================================
+// TAB NAVIGATION
+// ============================================================================
+
+function switchTab(tabId) {
+    // Update tab buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+    });
+
+    // Update tab content
+    document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.toggle('active', content.id === `tab-${tabId}`);
+    });
+}
+
+// ============================================================================
+// ADD NEW CLAUSE
+// ============================================================================
+
+let pendingClause = null; // Stores generated clause before insertion
+
+function toggleAutoPosition() {
+    const autoPosition = document.getElementById("autoPositionCheckbox").checked;
+    const positionSelect = document.getElementById("clausePositionSelect");
+    positionSelect.disabled = autoPosition;
+}
+
+async function handleGenerateClause() {
+    if (isProcessing) {
+        addLog("Already processing a request", "warning");
+        return;
+    }
+
+    const prompt = document.getElementById("newClausePrompt").value.trim();
+    if (!prompt) {
+        showError("Please describe the clause you want to add.");
+        return;
+    }
+
+    if (!config.apiKey) {
+        showError("Please enter your OpenAI API key in Settings.");
+        return;
+    }
+
+    const btn = document.getElementById("addClauseBtn");
+
+    try {
+        isProcessing = true;
+        btn.classList.add("loading");
+        btn.disabled = true;
+        clearError();
+
+        // Get full document text and structure
+        let documentText = "";
+        let documentStructure = [];
+
+        await Word.run(async (context) => {
+            const body = context.document.body;
+            body.load("text");
+
+            // Get paragraphs to understand structure
+            const paragraphs = body.paragraphs;
+            paragraphs.load("items");
+            await context.sync();
+
+            documentText = body.text;
+
+            // Build structure map
+            paragraphs.items.forEach((para, index) => {
+                para.load("text,style");
+            });
+            await context.sync();
+
+            documentStructure = paragraphs.items.map((para, index) => ({
+                index,
+                text: para.text.substring(0, 100),
+                style: para.style || 'Normal'
+            })).filter(p => p.text.trim());
+        });
+
+        if (!documentText.trim()) {
+            throw new Error("Document is empty");
+        }
+
+        addLog("Analyzing document and generating clause...", "info");
+
+        // Generate clause with position recommendation
+        const result = await generateNewClause(prompt, documentText, documentStructure);
+
+        pendingClause = result;
+
+        // Display preview
+        const previewDiv = document.getElementById("clausePreview");
+        document.getElementById("clauseText").textContent = result.clauseText;
+        document.getElementById("clausePositionLabel").textContent = result.positionLabel;
+        document.getElementById("clauseRationale").textContent = result.rationale || '';
+        previewDiv.style.display = "block";
+
+        addLog(`Clause generated: ${result.positionLabel}`, "success");
+
+    } catch (error) {
+        showError(error.message);
+    } finally {
+        isProcessing = false;
+        btn.classList.remove("loading");
+        btn.disabled = false;
+    }
+}
+
+async function generateNewClause(userPrompt, documentText, documentStructure) {
+    // Truncate document if too long
+    const maxDocLength = 6000;
+    let docContext = documentText;
+    if (docContext.length > maxDocLength) {
+        docContext = docContext.substring(0, maxDocLength) + "\n...[document truncated]...";
+    }
+
+    // Build structure summary
+    const structureSummary = documentStructure
+        .filter(p => p.style.includes('Heading') || p.text.match(/^\d+\.?\s|^[A-Z]\.\s|^Article|^Section|^Clause/i))
+        .map(p => `${p.index}: ${p.text}`)
+        .join('\n');
+
+    const systemPrompt = `You are an experienced commercial contract lawyer. Your task is to draft a new clause to add to an existing contract.
+
+DOCUMENT STRUCTURE (paragraph indices and headings):
+${structureSummary || 'No clear structure detected'}
+
+FULL DOCUMENT:
+${docContext}
+
+YOUR TASK:
+1. Draft the requested clause in proper legal language matching the document's style
+2. Determine the best location to insert it (after which paragraph index)
+3. Explain your positioning rationale briefly
+
+DRAFTING RULES:
+- Match the document's existing style, defined terms, and formatting
+- Use existing defined terms (capitalized terms) consistently
+- Draft professional, enforceable language
+- Number the clause appropriately if the document uses numbered clauses
+
+OUTPUT FORMAT (valid JSON only):
+{
+  "clauseText": "The full text of the new clause",
+  "insertAfterIndex": <paragraph index number>,
+  "positionLabel": "After [section/clause name]",
+  "rationale": "Brief explanation of why this is the best location"
+}`;
+
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${config.apiKey}`
+        },
+        body: JSON.stringify({
+            model: config.selectedModel,
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: `Draft this clause: ${userPrompt}` }
+            ],
+            temperature: 0.2
+        })
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error?.message || `OpenAI API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const content = data.choices[0].message.content.trim();
+
+    try {
+        const parsed = JSON.parse(content);
+        return {
+            clauseText: parsed.clauseText,
+            insertAfterIndex: parsed.insertAfterIndex,
+            positionLabel: parsed.positionLabel,
+            rationale: parsed.rationale
+        };
+    } catch (e) {
+        // Fallback if JSON parsing fails
+        addLog("Warning: Could not parse response, using as plain text", "warning");
+        return {
+            clauseText: content,
+            insertAfterIndex: -1, // End of document
+            positionLabel: "End of document",
+            rationale: null
+        };
+    }
+}
+
+async function handleInsertClause() {
+    if (!pendingClause) {
+        showError("No clause to insert");
+        return;
+    }
+
+    const btn = document.getElementById("insertClauseBtn");
+
+    try {
+        btn.classList.add("loading");
+        btn.disabled = true;
+
+        await Word.run(async (context) => {
+            const body = context.document.body;
+            const paragraphs = body.paragraphs;
+            paragraphs.load("items");
+            await context.sync();
+
+            // Enable Track Changes
+            if (Word.ChangeTrackingMode) {
+                context.document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
+            }
+
+            let insertLocation;
+
+            if (pendingClause.insertAfterIndex >= 0 && pendingClause.insertAfterIndex < paragraphs.items.length) {
+                // Insert after the specified paragraph
+                const targetPara = paragraphs.items[pendingClause.insertAfterIndex];
+                insertLocation = targetPara.insertParagraph(pendingClause.clauseText, Word.InsertLocation.after);
+            } else {
+                // Insert at end of document
+                insertLocation = body.insertParagraph(pendingClause.clauseText, Word.InsertLocation.end);
+            }
+
+            await context.sync();
+
+            // Select the inserted text
+            insertLocation.select();
+            await context.sync();
+        });
+
+        addLog("Clause inserted successfully", "success");
+
+        // Clear the form and preview
+        handleDiscardClause();
+        document.getElementById("newClausePrompt").value = '';
+
+    } catch (error) {
+        showError(`Failed to insert clause: ${error.message}`);
+    } finally {
+        btn.classList.remove("loading");
+        btn.disabled = false;
+    }
+}
+
+function handleDiscardClause() {
+    pendingClause = null;
+    document.getElementById("clausePreview").style.display = "none";
+    document.getElementById("clauseText").textContent = '';
+    document.getElementById("clauseRationale").textContent = '';
 }
 
 function saveSettings() {
@@ -295,46 +728,63 @@ async function handleAskQuestion() {
     }
 
     const btn = document.getElementById("askBtn");
-    const answerDiv = document.getElementById("askAnswer");
 
     try {
         isProcessing = true;
         btn.classList.add("loading");
         btn.disabled = true;
         clearError();
-        answerDiv.style.display = "none";
 
-        // Get selection or full document
-        let contextText = "";
-        await Word.run(async (context) => {
-            const selection = context.document.getSelection();
-            selection.load("text");
-            await context.sync();
-
-            if (selection.text && selection.text.trim()) {
-                contextText = selection.text;
-                addLog(`Using selected text (${contextText.length} chars)`, "info");
-            } else {
-                // Get full document body
-                const body = context.document.body;
-                body.load("text");
+        // Get document context (only on first question or if chat was cleared)
+        if (chatHistory.length === 0 || !chatDocumentContext) {
+            await Word.run(async (context) => {
+                const selection = context.document.getSelection();
+                selection.load("text");
                 await context.sync();
-                contextText = body.text;
-                addLog(`Using full document (${contextText.length} chars)`, "info");
+
+                if (selection.text && selection.text.trim()) {
+                    chatDocumentContext = selection.text;
+                    addLog(`Using selected text (${chatDocumentContext.length} chars)`, "info");
+                } else {
+                    const body = context.document.body;
+                    body.load("text");
+                    await context.sync();
+                    chatDocumentContext = body.text;
+                    addLog(`Using full document (${chatDocumentContext.length} chars)`, "info");
+                }
+            });
+
+            if (!chatDocumentContext.trim()) {
+                throw new Error("No text found in document");
             }
-        });
 
-        if (!contextText.trim()) {
-            throw new Error("No text found in document");
+            // Truncate if too long
+            const maxContext = 8000;
+            if (chatDocumentContext.length > maxContext) {
+                chatDocumentContext = chatDocumentContext.substring(0, maxContext) + "...[truncated]";
+            }
         }
 
-        // Truncate if too long
-        const maxContext = 8000;
-        if (contextText.length > maxContext) {
-            contextText = contextText.substring(0, maxContext) + "...[truncated]";
-        }
+        // Add user message to history and render
+        chatHistory.push({ role: 'user', content: question });
+        renderChatHistory();
+
+        // Clear input immediately
+        document.getElementById("askQuestion").value = "";
 
         addLog("Asking question...", "info");
+
+        // Build messages array with full conversation history
+        const messages = [
+            {
+                role: 'system',
+                content: `You are a legal contract analyst. Answer questions about the provided contract text. Be concise and specific. If something is not in the text, say so.
+
+CONTRACT TEXT:
+${chatDocumentContext}`
+            },
+            ...chatHistory
+        ];
 
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
@@ -344,16 +794,7 @@ async function handleAskQuestion() {
             },
             body: JSON.stringify({
                 model: config.selectedModel,
-                messages: [
-                    {
-                        role: 'system',
-                        content: 'You are a legal contract analyst. Answer questions about the provided contract text. Be concise and specific. If something is not in the text, say so.'
-                    },
-                    {
-                        role: 'user',
-                        content: `Contract text:\n${contextText}\n\nQuestion: ${question}`
-                    }
-                ],
+                messages: messages,
                 temperature: 0.3
             })
         });
@@ -366,20 +807,63 @@ async function handleAskQuestion() {
         const data = await response.json();
         const answer = data.choices[0].message.content.trim();
 
-        answerDiv.innerHTML = formatAnswerText(answer);
-        answerDiv.style.display = "block";
-        addLog("Answer received", "success");
+        // Add assistant response to history and render
+        chatHistory.push({ role: 'assistant', content: answer });
+        renderChatHistory();
 
-        // Clear question
-        document.getElementById("askQuestion").value = "";
+        addLog("Answer received", "success");
 
     } catch (error) {
         showError(error.message);
+        // Remove the failed user message from history
+        if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === 'user') {
+            chatHistory.pop();
+            renderChatHistory();
+        }
     } finally {
         isProcessing = false;
         btn.classList.remove("loading");
         btn.disabled = false;
     }
+}
+
+function renderChatHistory() {
+    const container = document.getElementById('chatHistory');
+    if (!container) return;
+
+    if (chatHistory.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    container.innerHTML = chatHistory.map(msg => {
+        const labelText = msg.role === 'user' ? 'You' : 'Assistant';
+        const content = msg.role === 'assistant' ? formatAnswerText(msg.content) : escapeHtml(msg.content);
+        return `
+            <div class="chat-message ${msg.role}">
+                <div class="chat-message-label">${labelText}</div>
+                <div class="chat-message-content">${content}</div>
+            </div>
+        `;
+    }).join('');
+
+    // Scroll to bottom
+    container.scrollTop = container.scrollHeight;
+}
+
+function escapeHtml(text) {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br>');
+}
+
+function clearChatHistory() {
+    chatHistory = [];
+    chatDocumentContext = null;
+    renderChatHistory();
+    addLog("Chat cleared", "info");
 }
 
 function handlePresetClick(presetKey, clickedChip) {
@@ -391,167 +875,6 @@ function handlePresetClick(presetKey, clickedChip) {
         if (clickedChip) clickedChip.classList.add('active');
         addLog(`Position: ${presetKey}`, "info");
     }
-}
-
-// ============================================================================
-// PROMPT MANAGEMENT
-// ============================================================================
-
-function initializeDefaultPrompts() {
-    return [
-        {
-            id: 'legal-review',
-            name: 'Legal Review',
-            template: 'Review and improve the following contract text for legal issues, ambiguities, and risks. Return ONLY the revised text with no explanations, commentary, or introductory phrases:\n\n{selection}',
-            description: 'Comprehensive legal review of contract text'
-        },
-        {
-            id: 'plain-english',
-            name: 'Plain English',
-            template: 'Rewrite the following legal text in plain, simple English while maintaining legal accuracy. Return ONLY the rewritten text with no explanations, commentary, or introductory phrases:\n\n{selection}',
-            description: 'Convert legal jargon to plain language'
-        }
-    ];
-}
-
-async function loadPrompts() {
-    try {
-        // Try to fetch from server
-        const response = await fetch('/api/prompts', {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' }
-        });
-
-        if (response.ok) {
-            prompts = await response.json();
-            addLog(`Loaded ${prompts.length} prompts from server`, "info");
-        } else {
-            throw new Error(`Server returned ${response.status}`);
-        }
-    } catch (error) {
-        // Fallback to localStorage or defaults
-        const saved = localStorage.getItem('wordAI.prompts');
-        if (saved) {
-            prompts = JSON.parse(saved);
-        } else {
-            prompts = initializeDefaultPrompts();
-        }
-    }
-    renderPrompts();
-}
-
-function renderPrompts() {
-    const select = document.getElementById('promptSelect');
-    const currentValue = select.value;
-
-    select.innerHTML = '<option value="">Select a prompt...</option>';
-
-    prompts.forEach(prompt => {
-        const option = document.createElement('option');
-        option.value = prompt.id;
-        option.textContent = prompt.name;
-        if (prompt.description) {
-            option.title = prompt.description;
-        }
-        select.appendChild(option);
-    });
-
-    if (currentValue) {
-        select.value = currentValue;
-    }
-}
-
-function handlePromptSelect(e) {
-    const promptId = e.target.value;
-    if (!promptId) return;
-
-    const prompt = prompts.find(p => p.id === promptId);
-    if (prompt) {
-        document.getElementById('promptTextarea').value = prompt.template;
-        addLog(`Loaded prompt: ${prompt.name}`, "info");
-    }
-}
-
-function showSavePromptModal() {
-    document.getElementById('savePromptModal').classList.add('active');
-    document.getElementById('promptName').value = '';
-    document.getElementById('promptDescription').value = '';
-    document.getElementById('promptName').focus();
-}
-
-function hideSavePromptModal() {
-    document.getElementById('savePromptModal').classList.remove('active');
-}
-
-async function handleSavePrompt() {
-    const name = document.getElementById('promptName').value.trim();
-    const description = document.getElementById('promptDescription').value.trim();
-    const template = document.getElementById('promptTextarea').value.trim();
-
-    if (!name) {
-        addLog('Please enter a prompt name', "warning");
-        return;
-    }
-
-    if (!template) {
-        addLog('Prompt template cannot be empty', "warning");
-        return;
-    }
-
-    const id = name.toLowerCase().replace(/\s+/g, '-');
-    const newPrompt = { id, name, template, description };
-
-    // Update local array
-    const existingIndex = prompts.findIndex(p => p.id === id);
-    if (existingIndex !== -1) {
-        prompts[existingIndex] = newPrompt;
-    } else {
-        prompts.push(newPrompt);
-    }
-
-    // Save to localStorage
-    try {
-        localStorage.setItem('wordAI.prompts', JSON.stringify(prompts));
-        addLog(`Prompt saved: ${name}`, "success");
-    } catch (e) {
-        addLog(`Failed to save prompt: ${e.message}`, "error");
-    }
-
-    renderPrompts();
-    hideSavePromptModal();
-
-    document.getElementById('promptSelect').value = id;
-}
-
-function handleDeletePrompt() {
-    const promptId = document.getElementById('promptSelect').value;
-    if (!promptId) {
-        addLog('No prompt selected', "warning");
-        return;
-    }
-
-    const prompt = prompts.find(p => p.id === promptId);
-    if (!prompt) return;
-
-    if (confirm(`Delete prompt "${prompt.name}"?`)) {
-        prompts = prompts.filter(p => p.id !== promptId);
-
-        try {
-            localStorage.setItem('wordAI.prompts', JSON.stringify(prompts));
-            addLog(`Prompt deleted: ${prompt.name}`, "success");
-        } catch (e) {
-            addLog(`Failed to delete prompt: ${e.message}`, "error");
-        }
-
-        renderPrompts();
-        document.getElementById('promptTextarea').value = '';
-    }
-}
-
-function handleResetPrompt() {
-    document.getElementById('promptTextarea').value = '';
-    document.getElementById('promptSelect').value = '';
-    addLog('Prompt cleared', "info");
 }
 
 // ============================================================================
@@ -724,6 +1047,10 @@ One or two sentences. Constructive, not adversarial.
 OUTPUT FORMAT (valid JSON only, no markdown):
 {"revisedText": "the amended clause", "explanation": "rationale for counterparty, or null if minor", "suggestions": "other issues noticed but not changed, or null"}`;
 
+    // Add prior art examples if available
+    const priorArtSection = buildPriorArtPromptSection();
+    const fullSystemPrompt = systemPrompt + priorArtSection;
+
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -733,7 +1060,7 @@ OUTPUT FORMAT (valid JSON only, no markdown):
         body: JSON.stringify({
             model: config.selectedModel,
             messages: [
-                { role: 'system', content: systemPrompt },
+                { role: 'system', content: fullSystemPrompt },
                 { role: 'user', content: fullPrompt }
             ],
             temperature: 0
@@ -867,7 +1194,6 @@ async function handleReviewSelection() {
 
         // Clear the prompt field and reset chip selection after successful application
         document.getElementById("promptTextarea").value = '';
-        document.getElementById("promptSelect").value = '';
         document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
 
     } catch (error) {

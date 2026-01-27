@@ -24,54 +24,102 @@
             </div>
         </header>
 
-        <!-- Redraft Card -->
-        <section class="card">
-            <div class="card-header">
-                <span class="card-title">Redraft Selection</span>
-                <label class="inline-checkbox">
-                    <input type="checkbox" id="addCommentCheckbox">
-                    <span>Add comment</span>
-                </label>
-            </div>
+        <!-- Tab Navigation -->
+        <nav class="tab-nav">
+            <button class="tab-btn active" data-tab="drafting">Drafting</button>
+            <button class="tab-btn" data-tab="ask">Ask</button>
+        </nav>
 
-            <div class="preset-row">
-                <button class="chip" data-preset="provider">Provider</button>
-                <button class="chip" data-preset="balanced">Balanced</button>
-                <button class="chip" data-preset="client">Client</button>
-                <button class="chip" data-preset="soften">Soften</button>
-                <button class="chip" data-preset="counter">Counter</button>
-            </div>
+        <!-- Drafting Tab -->
+        <div class="tab-content active" id="tab-drafting">
+            <!-- Redraft Card -->
+            <section class="card">
+                <div class="card-header">
+                    <span class="card-title">Redraft Selection</span>
+                    <label class="inline-checkbox">
+                        <input type="checkbox" id="addCommentCheckbox">
+                        <span>Add comment</span>
+                    </label>
+                </div>
 
-            <textarea id="promptTextarea" class="input-field" rows="3"
-                placeholder="Custom instruction (optional)..."></textarea>
+                <div class="preset-row">
+                    <button class="chip" data-preset="provider">Provider</button>
+                    <button class="chip" data-preset="balanced">Balanced</button>
+                    <button class="chip" data-preset="client">Client</button>
+                    <button class="chip" data-preset="soften">Soften</button>
+                    <button class="chip" data-preset="counter">Counter</button>
+                </div>
 
-            <button id="reviewBtn" class="btn-action">
-                Redraft
-            </button>
-        </section>
+                <textarea id="promptTextarea" class="input-field" rows="3"
+                    placeholder="Custom instruction (optional)..."></textarea>
 
-        <!-- Ask Card -->
-        <section class="card">
-            <div class="card-header">
-                <span class="card-title">Ask</span>
-            </div>
+                <button id="reviewBtn" class="btn-action">
+                    Redraft
+                </button>
+            </section>
 
-            <textarea id="askQuestion" class="input-field" rows="2"
-                placeholder="Ask about the document or selection..."></textarea>
+            <!-- Add Clause Card -->
+            <section class="card">
+                <div class="card-header">
+                    <span class="card-title">Add New Clause</span>
+                </div>
 
-            <button id="askBtn" class="btn-action btn-secondary">
-                Ask
-            </button>
+                <p class="card-description">Describe a clause to add. The AI will draft it and suggest where to insert it based on the document structure.</p>
 
-            <div id="askAnswer" class="answer-box" style="display: none;"></div>
-        </section>
+                <textarea id="newClausePrompt" class="input-field" rows="3"
+                    placeholder="e.g., Add a limitation of liability clause capped at 12 months fees..."></textarea>
+
+                <div class="clause-position-row">
+                    <label class="inline-checkbox">
+                        <input type="checkbox" id="autoPositionCheckbox" checked>
+                        <span>Auto-position</span>
+                    </label>
+                    <select id="clausePositionSelect" class="position-select" disabled>
+                        <option value="">AI will suggest...</option>
+                    </select>
+                </div>
+
+                <button id="addClauseBtn" class="btn-action btn-secondary">
+                    Generate Clause
+                </button>
+
+                <div id="clausePreview" class="clause-preview" style="display: none;">
+                    <div class="preview-header">
+                        <span class="preview-title">Proposed Clause</span>
+                        <span id="clausePositionLabel" class="position-label"></span>
+                    </div>
+                    <div id="clauseText" class="preview-text"></div>
+                    <div id="clauseRationale" class="preview-rationale"></div>
+                    <div class="preview-actions">
+                        <button id="insertClauseBtn" class="btn-action">Insert</button>
+                        <button id="discardClauseBtn" class="btn-action btn-secondary">Discard</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Ask Tab -->
+        <div class="tab-content" id="tab-ask">
+            <section class="card">
+                <div class="card-header">
+                    <span class="card-title">Ask</span>
+                    <button id="clearChatBtn" class="btn-link">Clear chat</button>
+                </div>
+
+                <div id="chatHistory" class="chat-history"></div>
+
+                <textarea id="askQuestion" class="input-field" rows="2"
+                    placeholder="Ask about the document or selection..."></textarea>
+
+                <button id="askBtn" class="btn-action">
+                    Ask
+                </button>
+            </section>
+        </div>
 
         <!-- Settings (collapsed) -->
         <section class="settings-row">
             <button id="settingsToggle" class="settings-toggle">Settings</button>
-            <select id="promptSelect" class="prompt-select">
-                <option value="">Saved prompts...</option>
-            </select>
         </section>
 
         <div class="settings-panel" id="settingsContent">
@@ -98,9 +146,19 @@
 
             <div class="settings-actions">
                 <button id="saveSettingsBtn" class="btn-small">Save Settings</button>
-                <button id="savePromptBtn" class="btn-small btn-subtle">Save Prompt</button>
-                <button id="deletePromptBtn" class="btn-small btn-subtle">Delete Prompt</button>
             </div>
+        </div>
+
+        <!-- Prior Art Section -->
+        <section class="settings-row">
+            <button id="priorArtToggle" class="settings-toggle">Prior Art</button>
+            <span class="prior-art-count" id="priorArtCount"></span>
+        </section>
+
+        <div class="settings-panel" id="priorArtContent">
+            <p class="section-description">Teach the AI your drafting style by adding examples from your previous work.</p>
+            <button id="addPriorArtBtn" class="btn-small">+ Add Example</button>
+            <div id="priorArtList" class="prior-art-list"></div>
         </div>
 
         <!-- Activity Log (minimal) -->
@@ -114,26 +172,36 @@
     </div>
 
     <!-- Hidden elements for backwards compatibility -->
-    <button id="resetPromptBtn" style="display:none;"></button>
     <div id="verificationSection" style="display:none;">
         <button id="runVerificationBtn"></button>
     </div>
 
-    <!-- Save Prompt Modal -->
-    <div id="savePromptModal" class="modal">
-        <div class="modal-content">
-            <h3>Save Prompt</h3>
+    <!-- Prior Art Modal -->
+    <div id="priorArtModal" class="modal">
+        <div class="modal-content modal-large">
+            <h3>Add Prior Art Example</h3>
+            <p class="modal-description">Add a before/after example from your previous contract work. The AI will learn from your drafting style.</p>
+
             <div class="form-group">
-                <label for="promptName">Name:</label>
-                <input type="text" id="promptName" class="input-field" placeholder="e.g., Liability Review">
+                <label for="priorArtClauseType">Clause Type (optional):</label>
+                <input type="text" id="priorArtClauseType" class="input-field" placeholder="e.g., Liability, Indemnity, IP">
             </div>
+
             <div class="form-group">
-                <label for="promptDescription">Description:</label>
-                <input type="text" id="promptDescription" class="input-field" placeholder="Optional">
+                <label for="priorArtOriginal">Original Clause (counterparty's version):</label>
+                <textarea id="priorArtOriginal" class="input-field" rows="4" placeholder="Paste the original clause here..."></textarea>
             </div>
+
+            <div class="form-group">
+                <label for="priorArtRevised">Your Revision:</label>
+                <textarea id="priorArtRevised" class="input-field" rows="4" placeholder="Paste your revised version here..."></textarea>
+            </div>
+
+            <button id="captureSelectionBtn" class="btn-small btn-subtle">Capture from Selection</button>
+
             <div class="modal-actions">
-                <button id="savePromptConfirmBtn" class="btn-action">Save</button>
-                <button id="savePromptCancelBtn" class="btn-action btn-secondary">Cancel</button>
+                <button id="savePriorArtBtn" class="btn-action">Save Example</button>
+                <button id="cancelPriorArtBtn" class="btn-action btn-secondary">Cancel</button>
             </div>
         </div>
     </div>
