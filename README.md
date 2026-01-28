@@ -136,6 +136,15 @@ The AI reads your full agreement to:
 
 ## License
 
-MIT for the add-in, AGPLv3 for the office-word-diff library.
+This project is licensed under the **MIT License**. See [LICENSE](LICENSE).
 
-Based on [word-ai-redliner](https://github.com/yuch85/word-ai-redliner).
+### Third-Party Licenses
+
+This project uses the following open source components:
+
+| Component | License | Source |
+|-----------|---------|--------|
+| [office-word-diff](https://www.npmjs.com/package/office-word-diff) | AGPL-3.0 | Word-level diff engine for tracked changes |
+| [word-ai-redliner](https://github.com/yuch85/word-ai-redliner) | MIT | Original add-in foundation |
+
+**office-word-diff** is licensed under the GNU Affero General Public License v3.0. A copy of the AGPL-3.0 license is included in [LICENSE-AGPL](LICENSE-AGPL). The source code for this project is available at this repository.
