@@ -28,3 +28,6 @@ Thumbs.db
 
 # IDE
 *.code-workspace
+
+# Planning docs
+.planning/
