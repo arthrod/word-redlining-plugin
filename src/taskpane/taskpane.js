@@ -7,7 +7,7 @@ import { applyTokenMapStrategy, applySentenceDiffStrategy } from 'office-word-di
 // Global configuration (defaults from env, overridable via UI/localStorage)
 let config = {
     apiKey: '',
-    selectedModel: process.env.DEFAULT_MODEL || 'gpt-4o-mini',
+    selectedModel: process.env.DEFAULT_MODEL || 'gpt-4o',
     trackChangesEnabled: true,
     lineDiffEnabled: false
 };
@@ -15,7 +15,6 @@ let config = {
 let priorArtExamples = []; // User's prior clause examples for few-shot learning
 let isProcessing = false;
 let chatHistory = []; // Conversation history for Ask feature
-let chatDocumentContext = null; // Cached document context for chat
 let chatSelectedText = null; // Selected text focus for chat (if any)
 
 // Redraft state for iterative refinement
@@ -23,7 +22,7 @@ let redraftHistory = []; // Conversation history for redraft refinement
 let redraftOriginalText = null; // Original selected text
 let redraftCurrentText = null; // Current proposed revision
 let redraftExplanation = null; // Current explanation
-let redraftDocumentContext = null; // Full document context for redrafting
+let cachedDocumentContext = null; // Cached full document text (shared across all features)
 
 // Position-based presets (from contract negotiation playbook)
 const TONE_PRESETS = {
@@ -425,20 +424,29 @@ async function handleGenerateClause() {
         btn.disabled = true;
         clearError();
 
-        // Get full document text and structure
+        // Get full document text and structure (use shared cache if available)
         let documentText = "";
         let documentStructure = [];
 
         await Word.run(async (context) => {
             const body = context.document.body;
-            body.load("text");
+
+            if (!cachedDocumentContext) {
+                body.load("text");
+            }
 
             // Get paragraphs to understand structure
             const paragraphs = body.paragraphs;
             paragraphs.load("items");
             await context.sync();
 
-            documentText = body.text;
+            if (!cachedDocumentContext) {
+                cachedDocumentContext = body.text;
+                addLog(`Cached document context (${cachedDocumentContext.length} chars)`, "info");
+            } else {
+                addLog("Using cached document context", "info");
+            }
+            documentText = cachedDocumentContext;
 
             // Build structure map
             paragraphs.items.forEach((para, index) => {
@@ -523,6 +531,10 @@ OUTPUT FORMAT (valid JSON only):
   "rationale": "Brief explanation of why this is the best location"
 }`;
 
+    const userContent = `Draft this clause: ${userPrompt}`;
+    const totalChars = systemPrompt.length + userContent.length;
+    addLog(`Sending ~${Math.round(totalChars / 4)} tokens`, "info");
+
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -533,7 +545,7 @@ OUTPUT FORMAT (valid JSON only):
             model: config.selectedModel,
             messages: [
                 { role: 'system', content: systemPrompt },
-                { role: 'user', content: `Draft this clause: ${userPrompt}` }
+                { role: 'user', content: userContent }
             ],
             temperature: 0.2
         })
@@ -763,9 +775,8 @@ async function handleAskQuestion() {
         btn.disabled = true;
         clearError();
 
-        // Get document context (only on first question or if chat was cleared)
-        // Always use full document for context, but note selection if present
-        if (chatHistory.length === 0 || !chatDocumentContext) {
+        // Get document context using shared cache
+        if (!cachedDocumentContext) {
             chatSelectedText = null; // Reset selection on new chat
             await Word.run(async (context) => {
                 const selection = context.document.getSelection();
@@ -774,27 +785,43 @@ async function handleAskQuestion() {
                 body.load("text");
                 await context.sync();
 
-                // Always use full document as context
-                chatDocumentContext = body.text;
+                cachedDocumentContext = body.text;
 
                 // Note if there's a selection for focus
                 if (selection.text && selection.text.trim() && selection.text.trim() !== body.text.trim()) {
                     chatSelectedText = selection.text.trim();
-                    addLog(`Using full document (${chatDocumentContext.length} chars) with selection focus (${chatSelectedText.length} chars)`, "info");
+                    addLog(`Cached document context (${cachedDocumentContext.length} chars) with selection focus (${chatSelectedText.length} chars)`, "info");
                 } else {
-                    addLog(`Using full document (${chatDocumentContext.length} chars)`, "info");
+                    addLog(`Cached document context (${cachedDocumentContext.length} chars)`, "info");
                 }
             });
 
-            if (!chatDocumentContext.trim()) {
+            if (!cachedDocumentContext.trim()) {
                 throw new Error("No text found in document");
             }
-
-            // Truncate if too long
-            const maxContext = 8000;
-            if (chatDocumentContext.length > maxContext) {
-                chatDocumentContext = chatDocumentContext.substring(0, maxContext) + "...[truncated]";
+        } else {
+            addLog("Using cached document context", "info");
+            // Still check for selection focus on new conversations
+            if (chatHistory.length === 0) {
+                chatSelectedText = null;
+                await Word.run(async (context) => {
+                    const selection = context.document.getSelection();
+                    selection.load("text");
+                    const body = context.document.body;
+                    body.load("text");
+                    await context.sync();
+                    if (selection.text && selection.text.trim() && selection.text.trim() !== body.text.trim()) {
+                        chatSelectedText = selection.text.trim();
+                    }
+                });
             }
+        }
+
+        // Truncate for chat use
+        let chatContext = cachedDocumentContext;
+        const maxContext = 8000;
+        if (chatContext.length > maxContext) {
+            chatContext = chatContext.substring(0, maxContext) + "...[truncated]";
         }
 
         // Add user message to history and render
@@ -811,7 +838,7 @@ async function handleAskQuestion() {
         let systemContent = `You are a legal contract analyst. Answer questions about the provided contract text. Be concise and specific. If something is not in the text, say so.
 
 CONTRACT TEXT:
-${chatDocumentContext}`;
+${chatContext}`;
 
         if (chatSelectedText) {
             systemContent += `
@@ -831,6 +858,9 @@ ${chatSelectedText}
             },
             ...chatHistory
         ];
+
+        const totalChars = messages.reduce((sum, m) => sum + m.content.length, 0);
+        addLog(`Sending ~${Math.round(totalChars / 4)} tokens`, "info");
 
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
@@ -907,7 +937,6 @@ function escapeHtml(text) {
 
 function clearChatHistory() {
     chatHistory = [];
-    chatDocumentContext = null;
     chatSelectedText = null;
     renderChatHistory();
     addLog("Chat cleared", "info");
@@ -1070,62 +1099,17 @@ LEVERAGING DOCUMENT CONTEXT:
 - RELATED PROVISIONS: Consider how your revision interacts with other clauses (indemnities, limitations, termination, etc.)
 
 FORMATTING CONVENTIONS - CRITICAL:
-You MUST match the exact formatting conventions used in the agreement:
-- NUMBERING: Match the numbering scheme exactly (e.g., "8.1", "8.1.1", "(a)", "(i)", "Article 8")
-- PUNCTUATION: Match semicolons vs periods at end of list items, use of colons before lists
-- LIST STYLE: Match whether lists use "(a), (b), (c)" or "(i), (ii), (iii)" or "a., b., c." or bullets
-- CAPITALIZATION: Match patterns (e.g., "shall" vs "Shall", "agreement" vs "Agreement" when not a defined term)
-- SENTENCE STRUCTURE: Match whether clauses use "shall" or "will" or "must" for obligations
-- INDENTATION: Preserve indentation patterns for sub-clauses
-- CONJUNCTIONS: Match "and/or" usage, Oxford comma patterns
-- SPACING: Match spacing conventions (e.g., spaces around slashes, em-dashes)
-- DEFINED TERM STYLE: Match how new terms are introduced (e.g., "(the "Term")" vs "("Term")" vs "(hereinafter "Term")")
-
-If the agreement uses "8.1(a)" style, do NOT use "8.1.1" style. If it uses semicolons after list items, do NOT use periods.
-
-YOU KNOW WHAT GOOD CLAUSES LOOK LIKE:
-- Liability caps: "The total aggregate liability of [Party] under this Agreement shall not exceed [X] times the fees paid or payable in the [12] months preceding the claim."
-- Carve-outs: "The limitations in this clause shall not apply to: (a) [Party's] indemnification obligations; (b) breaches of confidentiality; (c) gross negligence or willful misconduct."
-- Warranties: "[Party] warrants that the Services will be performed in accordance with the applicable Statement of Work and in a professional manner consistent with industry standards."
-- Termination: "Either party may terminate this Agreement for convenience upon [90] days' prior written notice to the other party."
-- IP: "All Intellectual Property Rights in the Deliverables shall vest in [Party] upon payment in full."
-
-THREE-POSITION FRAMEWORK:
-
-PROVIDER-FAVORABLE:
-- Liability: Cap at 3-6 months fees, only willful misconduct carve-outs, exclude all consequential damages
-- IP: Provider retains all ownership, limited non-transferable license to client
-- Payment: 50% upfront, net 15 days, pay now dispute later
-- SLAs: 95% uptime, best efforts response, service credits max 10%
-- Warranties: Professional manner only, all other warranties disclaimed, 30-day period
-
-BALANCED:
-- Liability: Cap at 12 months fees, carve-outs for gross negligence/data breaches/IP, consequential excluded except carve-outs
-- IP: Each party retains background IP, client owns client-specific deliverables, provider owns generic tools
-- Payment: Milestone-based with 20% holdback, net 30 days, good faith dispute withholding
-- SLAs: 99% uptime, tiered response times, credits up to 25%, termination for persistent failure
-- Warranties: Meet specifications and industry standards, 90 days with cure opportunity
-
-CLIENT-FAVORABLE:
-- Liability: Cap at 24 months or unlimited for certain breaches, all damages recoverable
-- IP: Client owns all work product, perpetual irrevocable license, source code escrow
-- Payment: Payment on acceptance, net 60 days, withholding for any defect
-- SLAs: 99.9% uptime, guaranteed response with penalties, credits up to 100%, immediate termination rights
-- Warranties: Achieve business objectives, full implied warranties, 12+ months
-
-DRAFTING APPROACH:
-- Write like an experienced contract lawyer, not a text editor
-- If user says "add a liability cap", draft a complete, proper liability cap clause
-- If user says "soften this", know what softening language looks like ("reasonable efforts", "material breach", qualifiers)
-- If user says "make more favorable", know what levers to pull for this clause type
-- Match the drafting style and formality of the original clause and agreement
+Match ALL formatting conventions from the agreement exactly: numbering scheme (e.g., "8.1", "(a)", "Article 8"), list style, punctuation at end of list items, capitalization patterns, "shall" vs "will" for obligations, indentation, defined term introduction style. If the agreement uses "8.1(a)" style, do NOT use "8.1.1" style.
 
 EDITING RULES:
 1. Draft proper legal language - do not just insert the user's words verbatim
-2. Do NOT substitute synonyms in unchanged text (keep "shall" as "shall", "will" as "will")
-3. Do NOT correct typos, grammar, or punctuation in unchanged portions
-4. If change affects multiple parts of a sentence, rewrite that entire sentence cleanly
-5. Leave unaffected sentences exactly as they appear
+2. MINIMAL CHANGES ONLY: Your revisedText must be the original clause with surgical edits. Copy unchanged text verbatim - character for character, including all whitespace, punctuation, and formatting.
+3. Do NOT substitute synonyms in unchanged text (keep "shall" as "shall", "will" as "will")
+4. Do NOT correct typos, grammar, or punctuation in unchanged portions
+5. Do NOT rephrase, restructure, or reword any sentence you are not explicitly asked to change
+6. If the user asks to ADD something (e.g., "add a cap", "add a carve-out"), INSERT the new language at the appropriate position and keep ALL existing text exactly as-is
+7. If change affects multiple parts of a sentence, rewrite that entire sentence cleanly but leave all other sentences untouched
+8. Leave unaffected sentences exactly as they appear - they must be byte-identical to the original
 
 EXPLANATION (for counterparty):
 Write as if speaking to the counterparty. Purpose:
@@ -1140,6 +1124,9 @@ OUTPUT FORMAT (valid JSON only, no markdown):
     // Add prior art examples if available
     const priorArtSection = buildPriorArtPromptSection();
     const fullSystemPrompt = systemPrompt + priorArtSection;
+
+    const totalChars = fullSystemPrompt.length + fullPrompt.length;
+    addLog(`Sending ~${Math.round(totalChars / 4)} tokens`, "info");
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -1205,16 +1192,24 @@ async function handleReviewSelection() {
         btn.classList.add("loading");
         btn.disabled = true;
 
-        // 1. Get Selection and Full Document Context
+        // 1. Get Selection (and full document on first call)
         clearError();
         let selectionText = "";
-        let fullDocumentText = "";
+        const needsDocContext = !cachedDocumentContext;
+
         await Word.run(async (context) => {
             const selection = context.document.getSelection();
-            const body = context.document.body;
             selection.load("text");
-            body.load("text");
-            await context.sync();
+
+            if (needsDocContext) {
+                const body = context.document.body;
+                body.load("text");
+                await context.sync();
+                cachedDocumentContext = body.text;
+                addLog(`Cached document context (${cachedDocumentContext.length} chars)`, "info");
+            } else {
+                await context.sync();
+            }
 
             if (!selection.text || !selection.text.trim()) {
                 throw new Error("Please select some text in the document first.");
@@ -1225,20 +1220,17 @@ async function handleReviewSelection() {
             }
 
             selectionText = selection.text;
-            fullDocumentText = body.text;
         });
 
-        addLog(`Processing selection (${selectionText.length} chars) with document context...`, "info");
+        addLog(`Processing selection (${selectionText.length} chars)${needsDocContext ? ' with document context' : ' (using cached context)'}...`, "info");
 
         // Store original text and document context for later use
         redraftOriginalText = selectionText;
-        redraftDocumentContext = fullDocumentText;
-
         // Initialize redraft history with the instruction
         redraftHistory = [{ role: 'user', content: promptText }];
 
-        // 2. Call LLM with full document context
-        const llmResponse = await sendPromptToLLM(promptText, selectionText, fullDocumentText);
+        // 2. Call LLM — full document context on first call, selection-only after
+        const llmResponse = await sendPromptToLLM(promptText, selectionText, needsDocContext ? cachedDocumentContext : null);
         redraftCurrentText = llmResponse.revisedText;
         redraftExplanation = llmResponse.explanation;
 
@@ -1275,7 +1267,6 @@ function handleDiscardRedraft() {
     redraftOriginalText = null;
     redraftCurrentText = null;
     redraftExplanation = null;
-    redraftDocumentContext = null;
     document.getElementById("redraftPreview").style.display = "none";
     addLog("Redraft discarded", "info");
 }
@@ -1317,8 +1308,8 @@ async function handleRefineRedraft() {
 
         addLog("Refining draft...", "info");
 
-        // Call LLM with refinement context (using current edited text and document context)
-        const llmResponse = await sendRefinePromptToLLM(refinePrompt, redraftOriginalText, currentDraft, redraftDocumentContext);
+        // Call LLM with refinement context (original + current draft only, no full document context)
+        const llmResponse = await sendRefinePromptToLLM(refinePrompt, redraftOriginalText, currentDraft);
         redraftCurrentText = llmResponse.revisedText;
         redraftExplanation = llmResponse.explanation;
 
@@ -1342,27 +1333,8 @@ async function handleRefineRedraft() {
     }
 }
 
-async function sendRefinePromptToLLM(refinePrompt, originalText, currentDraft, documentContext = null) {
-    // Build document context section if available
-    let documentContextSection = '';
-    if (documentContext) {
-        const maxContextLength = 12000;
-        let contextToUse = documentContext;
-        if (contextToUse.length > maxContextLength) {
-            contextToUse = contextToUse.substring(0, maxContextLength) + "\n...[document truncated]...";
-        }
-        documentContextSection = `
-
-FULL AGREEMENT CONTEXT (for reference - use defined terms, add cross-references where appropriate):
-${contextToUse}
-
----
-END OF AGREEMENT CONTEXT
----`;
-    }
-
+async function sendRefinePromptToLLM(refinePrompt, originalText, currentDraft) {
     const systemPrompt = `You are refining a contract clause revision. The user will provide feedback on the current draft.
-${documentContextSection}
 
 ORIGINAL CLAUSE:
 ${originalText}
@@ -1378,6 +1350,9 @@ Apply the user's refinement request to improve the draft. Maintain proper legal 
 
 OUTPUT FORMAT (valid JSON only):
 {"revisedText": "the refined clause", "explanation": "what changed and why, or null if minor", "suggestions": null}`;
+
+    const totalChars = systemPrompt.length + refinePrompt.length;
+    addLog(`Sending ~${Math.round(totalChars / 4)} tokens`, "info");
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
