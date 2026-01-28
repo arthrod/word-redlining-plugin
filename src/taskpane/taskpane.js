@@ -16,6 +16,7 @@ let priorArtExamples = []; // User's prior clause examples for few-shot learning
 let isProcessing = false;
 let chatHistory = []; // Conversation history for Ask feature
 let chatDocumentContext = null; // Cached document context for chat
+let chatSelectedText = null; // Selected text focus for chat (if any)
 
 // Redraft state for iterative refinement
 let redraftHistory = []; // Conversation history for redraft refinement
@@ -26,35 +27,51 @@ let redraftDocumentContext = null; // Full document context for redrafting
 
 // Position-based presets (from contract negotiation playbook)
 const TONE_PRESETS = {
-    supplier: `Amend this clause to a SUPPLIER-FAVORABLE position:
-- Maximum flexibility and minimum obligation for the supplier/service provider
-- Broad limitations of liability and warranty disclaimers
-- Favorable payment terms
-- Extensive IP retention
-Use this position when we have strong leverage or for lower-value deals.`,
+    supplier: `Review the selected clause strictly from a Supplier-side perspective.
 
-    balanced: `Amend this clause to a BALANCED position:
-- Reasonable risk allocation based on control and fault
-- Market-standard liability caps and warranty provisions
-- Fair payment terms with performance incentives
-- Mutual termination rights with reasonable notice
-This should reflect what a typical negotiation between equal parties would produce.`,
+Prioritise limitation of risk, liability, and operational exposure for the Supplier.
 
-    customer: `Amend this clause to a CUSTOMER-FAVORABLE position:
-- Enhanced service levels and performance guarantees
-- Higher liability exposure and comprehensive warranties
-- Payment tied to deliverables and performance milestones
-- Flexible termination with data portability
-Use this position when we have strong leverage or for high-value/critical deals.`,
+Where appropriate:
+- Reduce or soften Supplier obligations.
+- Replace strict commitments with reasonable best-efforts standards.
+- Preserve Supplier discretion over delivery methods, timelines, resources, roadmap, and technical implementation.
+- Limit or narrow warranties, indemnities, audit rights, termination rights, and financial exposure.
+- Avoid open-ended or outcome-based obligations.
+- Ensure IP ownership remains with Supplier, with limited and conditional usage rights for the Customer.
+- Introduce reasonable carve-outs, exclusions, and dependencies on third parties where market-acceptable.`,
 
-    market: `Amend this clause to reflect MARKET STANDARD position:
-- What would be typical in a comparable transaction in this industry
-- Neither party gets unusual advantages
-- Standard risk allocation for this type of clause
-- Language that most counterparties would accept without significant pushback
-Reference what is commonly seen in similar agreements.`,
+    balanced: `Review the selected clause from a neutral and balanced contracting perspective.
 
-    soften: "Reduce absolute or rigid language in this clause. Replace definitive terms with qualified ones (e.g., 'best efforts' instead of 'shall ensure', 'reasonable' instead of 'all'). Keep the commercial intent intact."
+Assess whether rights, obligations, and risks are proportionately allocated between the parties.
+
+Where appropriate:
+- Remove one-sided or disproportionate risk positions.
+- Align obligations with actual control and influence.
+- Ensure remedies and liabilities are reasonable for both parties.
+- Adjust the clause to reflect commonly accepted balanced B2B technology contracting practice.`,
+
+    customer: `Review the selected clause strictly from a Customer-side perspective.
+
+Prioritise legal certainty, enforceability, and risk mitigation for the Customer.
+
+Where appropriate:
+- Strengthen Supplier obligations and accountability.
+- Increase clarity on deliverables, timelines, and performance standards.
+- Reduce Supplier discretion that may impact service quality or continuity.
+- Improve Customer remedies for non-performance.
+- Strengthen audit, information, and transparency rights where market-standard.
+- Ensure sufficient IP and usage rights to support the Customer's business operations.
+- Address dependency and lock-in risks.`,
+
+    market: `Review the selected clause against prevailing market practice in B2B technology and SaaS agreements.
+
+Identify and correct material deviations from commonly accepted market standards.
+
+Where appropriate:
+- Remove unusually aggressive or outdated positions.
+- Align wording with formulations typically seen in modern SaaS and IT agreements.
+- Avoid party-specific optimisation beyond what is generally market-accepted.
+- Focus on predictability, clarity, and enforceability in line with standard practice.`
 };
 
 // Selection limits
@@ -754,20 +771,24 @@ async function handleAskQuestion() {
         clearError();
 
         // Get document context (only on first question or if chat was cleared)
+        // Always use full document for context, but note selection if present
         if (chatHistory.length === 0 || !chatDocumentContext) {
+            chatSelectedText = null; // Reset selection on new chat
             await Word.run(async (context) => {
                 const selection = context.document.getSelection();
+                const body = context.document.body;
                 selection.load("text");
+                body.load("text");
                 await context.sync();
 
-                if (selection.text && selection.text.trim()) {
-                    chatDocumentContext = selection.text;
-                    addLog(`Using selected text (${chatDocumentContext.length} chars)`, "info");
+                // Always use full document as context
+                chatDocumentContext = body.text;
+
+                // Note if there's a selection for focus
+                if (selection.text && selection.text.trim() && selection.text.trim() !== body.text.trim()) {
+                    chatSelectedText = selection.text.trim();
+                    addLog(`Using full document (${chatDocumentContext.length} chars) with selection focus (${chatSelectedText.length} chars)`, "info");
                 } else {
-                    const body = context.document.body;
-                    body.load("text");
-                    await context.sync();
-                    chatDocumentContext = body.text;
                     addLog(`Using full document (${chatDocumentContext.length} chars)`, "info");
                 }
             });
@@ -793,13 +814,27 @@ async function handleAskQuestion() {
         addLog("Asking question...", "info");
 
         // Build messages array with full conversation history
+        // Include selection focus in system prompt if present
+        let systemContent = `You are a legal contract analyst. Answer questions about the provided contract text. Be concise and specific. If something is not in the text, say so.
+
+CONTRACT TEXT:
+${chatDocumentContext}`;
+
+        if (chatSelectedText) {
+            systemContent += `
+
+---
+USER'S SELECTED TEXT (focus area):
+The user has selected the following portion of the document. While you should consider the entire document context when answering, pay particular attention to this selection as it may be the focus of their question:
+
+${chatSelectedText}
+---`;
+        }
+
         const messages = [
             {
                 role: 'system',
-                content: `You are a legal contract analyst. Answer questions about the provided contract text. Be concise and specific. If something is not in the text, say so.
-
-CONTRACT TEXT:
-${chatDocumentContext}`
+                content: systemContent
             },
             ...chatHistory
         ];
@@ -880,6 +915,7 @@ function escapeHtml(text) {
 function clearChatHistory() {
     chatHistory = [];
     chatDocumentContext = null;
+    chatSelectedText = null;
     renderChatHistory();
     addLog("Chat cleared", "info");
 }

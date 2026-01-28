@@ -7,7 +7,7 @@ A personalized AI contract review tool for Microsoft Word. Select a clause, choo
 **Select. Position. Review. Refine. Apply.**
 
 1. **Select a clause** in your Word document
-2. **Pick your position** - Supplier, Balanced, Customer, Market, or Soften (or write custom instructions)
+2. **Pick your position** - Supplier, Balanced, Customer, or Market (or write custom instructions)
 3. **Review the draft** - see the AI's proposed revision before anything touches your document
 4. **Refine if needed** - iterate on the suggestion ("make the cap 12 months", "keep the original notice period")
 5. **Apply when ready** - changes appear as word-level tracked changes
@@ -47,7 +47,6 @@ One-click negotiating positions based on standard contract playbooks:
 | **Balanced** | Fair risk allocation, market-standard provisions |
 | **Customer** | Enhanced protections, higher liability exposure, performance guarantees |
 | **Market** | What most counterparties would accept without pushback |
-| **Soften** | Replace absolute language with qualified terms ("best efforts", "reasonable") |
 
 Click a preset chip or write your own instructions: "add a 12-month liability cap", "make indemnification mutual", "remove the non-compete".
 
