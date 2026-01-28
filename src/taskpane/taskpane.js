@@ -173,13 +173,6 @@ function initialize() {
         }
     };
 
-    // Prior Art section
-    document.getElementById("priorArtToggle").onclick = togglePriorArt;
-    document.getElementById("addPriorArtBtn").onclick = showAddPriorArtModal;
-    document.getElementById("savePriorArtBtn").onclick = handleSavePriorArt;
-    document.getElementById("cancelPriorArtBtn").onclick = hideAddPriorArtModal;
-    document.getElementById("captureSelectionBtn").onclick = captureSelectionForPriorArt;
-    renderPriorArtList();
 
     // Tab navigation
     document.querySelectorAll('.tab-btn').forEach(btn => {

@@ -50,12 +50,41 @@ body {
     color: var(--text);
 }
 
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 .connection-status {
     display: flex;
     align-items: center;
     gap: 6px;
     font-size: 11px;
     color: var(--text-secondary);
+}
+
+.btn-settings-gear {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    font-size: 16px;
+    line-height: 1;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-settings-gear:hover,
+.btn-settings-gear.active {
+    background: var(--bg-hover);
+    color: var(--text);
 }
 
 .status-indicator {
